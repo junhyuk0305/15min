@@ -21,11 +21,13 @@ const correction: TurnOutput = {
   hidden_correction: 'I want to order coffee.', subsituation_done: false,
 };
 
-/** 등급별로 정해 둔 답을 돌려주고 부른 등급을 기록한다. */
+/** 등급별로 정해 둔 답을 돌려주고 부른 등급과 시스템 프롬프트를 기록한다. */
 function scripted(byTier: Record<Tier, TurnOutput>) {
   const calls: Tier[] = [];
+  const systems: Partial<Record<Tier, string>> = {};
   const transport: Transport = (r: TransportRequest) => {
     calls.push(r.tier);
+    systems[r.tier] = r.system;
     return Promise.resolve({ text: JSON.stringify(byTier[r.tier]), inputTokens: 0, outputTokens: 0 });
   };
   const ai = createAi({
@@ -33,7 +35,7 @@ function scripted(byTier: Record<Tier, TurnOutput>) {
     transport,
     meter: { reserve: () => Promise.resolve(0), finish: () => Promise.resolve() },
   });
-  return { ai, calls };
+  return { ai, calls, systems };
 }
 
 Deno.test('routing: 교정이 필요 없는 턴은 light 한 번으로 끝낸다', async () => {
@@ -59,4 +61,15 @@ Deno.test('routing: light의 교정 내용이 규칙을 어겨도 light로 다�
   const r = await runTurn(ai, context);
   assert.deepEqual(calls, ['light', 'main']);
   assert.equal(r.verdict, 'needs_correction');
+});
+
+Deno.test('routing: light는 판정 규칙만, main은 교정 규칙만 받는다', async () => {
+  const { ai, systems } = scripted({ light: correction, main: correction });
+  await runTurn(ai, context);
+  const light = systems.light ?? '';
+  const main = systems.main ?? '';
+  assert.ok(!light.includes('Coach modal rules') && !light.includes('Graduated support'), '교정 규칙은 light에 보내지 않는다');
+  assert.ok(light.includes('"off_topic"') && light.includes('"not_english"'));
+  assert.ok(main.includes('Coach modal rules') && main.includes('Graduated support'));
+  assert.ok(!main.includes('- off_topic:'), '교정 단계에는 이탈 처리 규칙이 필요 없다');
 });

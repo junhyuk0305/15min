@@ -12,6 +12,7 @@ import {
   HINT_PROMPT_VERSION,
   HINT_SCHEMA,
   HINT_SYSTEM,
+  JUDGE_SYSTEM,
   type HintContext,
   type HintOutput,
   OPENING_SCHEMA,
@@ -203,22 +204,22 @@ export function checkTurn(raw: TurnOutput, f: FinalTurn, c: TurnContext): string
  */
 export async function runTurn(ai: Ai, c: TurnContext): Promise<FinalTurn> {
   const corrects = (r: TurnOutput) => finalizeTurn(r, c).verdict === 'needs_correction';
-  const request = (tier: Tier, check: (r: TurnOutput) => string[]) =>
+  const request = (tier: Tier, system: string, check: (r: TurnOutput) => string[]) =>
     ai.generate<TurnOutput>({
       fn: FN,
       promptId: 'lesson-turn',
       promptVersion: PROMPT_VERSION,
       tier,
-      system: SYSTEM,
+      system,
       input: buildTurnInput(c),
       schema: TURN_SCHEMA,
       context: c,
       check,
     });
   const full = (r: TurnOutput) => checkTurn(r, finalizeTurn(r, c), c);
-  const first = await request('light', (r) => (corrects(r) ? [] : full(r)));
+  const first = await request('light', JUDGE_SYSTEM, (r) => (corrects(r) ? [] : full(r)));
   if (!corrects(first)) return finalizeTurn(first, c);
-  return finalizeTurn(await request('main', full), c);
+  return finalizeTurn(await request('main', SYSTEM, full), c);
 }
 
 export function checkEnglishLine(s: string, what: string): string[] {
