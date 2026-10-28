@@ -229,12 +229,13 @@ export function checkEnglishLine(s: string, what: string): string[] {
   return e;
 }
 
+// 첫마디는 영어 한두 줄이라 LIGHT로 충분하다(2026-10-28 MAIN과 나란히 비교). 변형 에피소드와 회고는 LIGHT가 규칙을 못 지켜 MAIN에 둔다.
 export function runOpening(ai: Ai, c: OpeningContext): Promise<OpeningOutput> {
   return ai.generate<OpeningOutput>({
     fn: FN,
     promptId: 'lesson-opening',
     promptVersion: PROMPT_VERSION,
-    tier: 'main',
+    tier: 'light',
     system: OPENING_SYSTEM,
     input: buildOpeningInput(c),
     schema: OPENING_SCHEMA,
