@@ -76,6 +76,8 @@ Deno.test('글 규칙: 합니다체와 9.1 금지 표현', () => {
   assert.ok(toneProblems('어려우셨죠?').length > 0);
   assert.ok(toneProblems('당신은 할 수 있습니다.').length > 0);
   assert.deepEqual(toneProblems("'주문이 어려워요'라고 쓰셨습니다."), [], '인용은 사용자 말');
+  // 재요청에서 모델이 고칠 곳을 알도록 어긴 낱말을 짚는다
+  assert.ok(toneProblems('그런 경험이 있으셨군요. 장소는 어디입니까?')[0].includes('있으셨군요'));
   assert.ok(forbiddenJudgment('의지가 약하신 분입니다.').length > 0);
   assert.ok(forbiddenJudgment('원래 끈기가 없으십니다.').length > 0);
   assert.deepEqual(forbiddenJudgment('하루 15분도 못 하셨습니다.'), []);

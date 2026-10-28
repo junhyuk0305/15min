@@ -120,8 +120,12 @@ export function toneProblems(s: string): string[] {
   if (s.includes('당신')) out.push("'당신' 사용");
   // 따옴표 안(사용자 글 인용)은 사용자가 쓴 말이라 말투 검사에서 뺀다.
   const own = s.replace(/'[^']*'|"[^"]*"|‘[^’]*’|“[^”]*”/g, '');
-  if (/[요죠](?=\s*[.?!~…)\]]|\s*$|\s+[^\s])/u.test(own.replace(/필요|중요|요청|요일|요소|요약|요금|요리|요구|요가/g, ''))) {
-    out.push('해요체 끝맺음');
+  const plain = own.replace(/필요|중요|요청|요일|요소|요약|요금|요리|요구|요가/g, '');
+  const m = /[요죠](?=\s*[.?!~…)\]]|\s*$|\s+[^\s])/u.exec(plain);
+  if (m) {
+    // 재요청에서 모델이 고칠 곳을 알도록 어긴 낱말을 짚는다
+    const word = plain.slice(0, m.index + 1).split(/\s/).at(-1);
+    out.push(`해요체 끝맺음 '${word}'. …습니다, …십니까?처럼 합니다체로 끝냅니다`);
   }
   return out;
 }
