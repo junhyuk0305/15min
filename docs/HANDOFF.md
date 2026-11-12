@@ -152,3 +152,4 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 | 8 | 결정 대기 | 0절(가입 연령 등)과 5.3절 |
 | 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다 |
 | 10 | 커밋과 원격 저장소 | `app.json` 번들 ID, `docs/기획서.md` v9, 새 문서 8개가 커밋되지 않았다. 원격 저장소가 없다 |
+| 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. `npx supabase login` 뒤 `npx supabase functions deploy lesson-turn --project-ref tdeogkrelzyilpqtrptu`. 또 403이면 대시보드에서 계정 역할(Owner, Admin)을 확인한다 |
