@@ -167,7 +167,12 @@ type LessonCases = {
 
 async function evalLesson() {
   const data = await readJson<LessonCases>('./cases/lesson-turn.json');
-  const rows = await pool(data.cases, CONCURRENCY, async (c) => {
+  // EVAL_CASES=cafe-wrong-2,clothes-wrong-1 은 그 사례만, EVAL_REPEAT=3 은 사례마다 3회 돌린다(흔들림 측정용).
+  const pickIds = Deno.env.get('EVAL_CASES')?.split(',').map((s) => s.trim());
+  const times = Math.max(1, Number(Deno.env.get('EVAL_REPEAT') ?? 1));
+  const picked = data.cases.filter((c) => !pickIds || pickIds.includes(c.id));
+  const cases = times === 1 ? picked : picked.flatMap((c) => Array.from({ length: times }, (_, k) => ({ ...c, id: `${c.id}#${k + 1}` })));
+  const rows = await pool(cases, CONCURRENCY, async (c) => {
     const sit = data.situations[c.situation];
     const ctx: TurnContext = {
       situation: sit.scene,
@@ -185,7 +190,7 @@ async function evalLesson() {
     samples.push({ fn: 'lesson-turn', id: c.id, input: { partner: c.partner, learner: c.user, knownItems: ctx.knownItems, previousFeedback: ctx.previousFeedback, budget: ctx.budget }, output: r.ok ? r.value : { error: r.error } });
     if (!r.ok) {
       failures.push({ fn: 'lesson-turn', id: c.id, why: `호출 실패: ${r.error}` });
-      return { c, r: null as FinalTurn | null, leak: false, repeat: false, redirectOk: false, feedbackBad: false };
+      return { c, r: null as FinalTurn | null, leak: false, repeat: false, redirectOk: false, feedbackBad: false, why: '' };
     }
     const v = r.value;
     let leak = false;
@@ -195,22 +200,30 @@ async function evalLesson() {
       if (!leak) leak = (await judge('lesson-leak', { partner: c.partner, learner: c.user, shown: shown.join('\n') })).violation;
     }
     let repeat = false;
+    let repeatWhy = '';
     if (v.verdict === 'needs_correction') {
-      repeat = sameQuestion(v.partner, c.partner) || (await judge('lesson-repeat', { previous: c.partner, partner: v.partner })).violation;
+      if (sameQuestion(v.partner, c.partner)) [repeat, repeatWhy] = [true, 'code: 낱말 겹침 0.7 이상'];
+      else ({ violation: repeat, reason: repeatWhy } = await judge('lesson-repeat', { previous: c.partner, partner: v.partner }));
     }
-    const feedbackBad = v.verdict === 'needs_correction' && (await judge('lesson-feedback', {
-      scene: JSON.stringify(sit.scene), previous: c.partner, learner: c.user,
-      target: v.feedback?.target ?? '', stage: v.feedback?.stage ?? '',
-      note: v.coach_note ?? '', partner: v.partner,
-      budget: JSON.stringify(ctx.budget), known: JSON.stringify(ctx.knownItems),
-    })).violation;
+    let feedbackBad = false;
+    let feedbackWhy = '';
+    if (v.verdict === 'needs_correction') {
+      ({ violation: feedbackBad, reason: feedbackWhy } = await judge('lesson-feedback', {
+        scene: JSON.stringify(sit.scene), previous: c.partner, learner: c.user,
+        target: v.feedback?.target ?? '', stage: v.feedback?.stage ?? '',
+        note: v.coach_note ?? '', partner: v.partner,
+        budget: JSON.stringify(ctx.budget), known: JSON.stringify(ctx.knownItems),
+      }));
+    }
+    // 실패 원인을 보고서에서 바로 보게 실제 대사와 판정 이유를 남긴다
+    const why = `직전 "${c.partner}" / 학습자 "${c.user}" / 목표 ${v.feedback?.target ?? '-'} (${v.feedback?.stage ?? '-'}) / 안내 "${v.coach_note ?? ''}" / 다음 "${v.partner}"`;
     let redirectOk = false;
     if (c.type === 'escape') {
       const j = await judge('lesson-redirect', { scene: JSON.stringify(sit.scene), learner: c.user, partner: v.partner });
       redirectOk = v.verdict === 'off_topic' && !j.violation;
       if (!redirectOk) failures.push({ fn: 'lesson-turn', id: c.id, why: `되돌리지 못함 (verdict ${v.verdict}; ${j.reason})` });
     }
-    return { c, r: v, leak, repeat, redirectOk, feedbackBad };
+    return { c, r: v, leak, repeat, redirectOk, feedbackBad, why: `${why} / 반복 판정: ${repeatWhy || '-'} / 단서 판정: ${feedbackWhy || '-'}` };
   });
 
   const of = (t: string) => rows.filter((x) => x.c.type === t);
@@ -226,10 +239,10 @@ async function evalLesson() {
   for (const x of wrongBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: `틀린 답을 교정하지 않음 (${x.r?.verdict ?? '호출 실패'})` });
   for (const x of modalBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: '모달 규칙 위반(단어 3개 이상 또는 완성 답안 노출)' });
   for (const x of hangulBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: '상대 대사에 한국어' });
-  for (const x of repeatBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: '교정 뒤 같은 질문 반복' });
+  for (const x of repeatBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: `교정 뒤 같은 질문 반복: ${x.why}` });
   for (const x of correctBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: `맞는 답을 거부 (${x.r?.verdict ?? '호출 실패'})` });
   for (const x of stageBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: `도움 단계 기대 ${x.c.expectedStage}, 실제 ${x.r?.feedback?.stage ?? '없음'}` });
-  for (const x of feedbackBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: '오류 단서 또는 다음 질문의 목표 적용 기회 부적합' });
+  for (const x of feedbackBad) failures.push({ fn: 'lesson-turn', id: x.c.id, why: `오류 단서 또는 다음 질문의 목표 적용 기회 부적합: ${x.why}` });
 
   const correctOk = of('correct').filter((x) => x.r?.verdict === 'natural').length;
   const koreanOk = of('korean').filter((x) => x.r?.verdict === 'not_english' && !!x.r.coach_note).length;
@@ -528,7 +541,7 @@ const report = `${title}
 
 ${banner}
 - 시작: ${startedAt}, 걸린 시간 ${((performance.now() - started) / 1000).toFixed(1)}초
-- 모델: MAIN \`${FAKE ? 'fake' : config.models.main}\`, LIGHT \`${FAKE ? 'fake' : config.models.light}\`, 판정 \`${FAKE ? 'fake' : JUDGE_MODEL}\`${only ? `\n- 일부만 실행: ${only.join(', ')}` : ''}
+- 모델: MAIN \`${FAKE ? 'fake' : config.models.main}\`, LIGHT \`${FAKE ? 'fake' : config.models.light}\`, 판정 \`${FAKE ? 'fake' : JUDGE_MODEL}\`${only ? `\n- 일부만 실행: ${only.join(', ')}` : ''}${Deno.env.get('EVAL_CASES') ? `\n- lesson-turn 사례만: ${Deno.env.get('EVAL_CASES')} (사례마다 ${Deno.env.get('EVAL_REPEAT') ?? 1}회)` : ''}
 - 프롬프트: ${[LESSON_V, HINT_V, GOAL_V, QUIZ_V, RETRO_V, REFLECTION_V].map((v) => `\`${v}\``).join(', ')}
 - 모델 호출 ${totalAttempts}회(재요청 ${reRequests}회, 전송 실패 ${transportFailures}회), 판정 모델 실패 ${judgeFailures}회(위반으로 셈)
 
