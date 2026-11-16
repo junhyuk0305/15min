@@ -16,6 +16,9 @@
 | 신고 보관 1년 | **기본값으로 정함(2026-11-16): 1년.** 계정과 분리된 날로부터 1년 뒤 매일 파기한다(마이그레이션 `20261018001000`) | 바꾸면 `purge_old_data`와 처리방침을 함께 고친다 |
 | 반성문과 알림의 외모 언급 | 사용자가 쓴 이유에 외모가 있을 때만 언급한다(기획서 9.1) | App Store 1.1 위험을 감수할지, 1차에서 뺄지 |
 | 포기 대기 중 탈퇴 | **기본값으로 정함(2026-11-16): 유지.** 삭제는 막지 않고, 1년 안에 다시 가입할 때만 확정 1회가 이어진다. 약관법 제9조 위험이 조금 남는다(`docs/legal/확인기록.md` 6절 1번) | 없애려면 `delete_user_data`의 `apply_giveup_penalty` 호출과 약관 제10조 제10항, 처리방침 3.2, 앱 삭제 확인 문구를 함께 고친다 |
+| 배포 국가 | **기본값으로 정함(2026-11-16): 대한민국만.** `aes-js`는 OS가 주지 않는 표준 암호라 프랑스에 배포하면 암호화 신고가 필요하다. 대한민국만이면 수출 규정 값 `false`를 유지한다(`store/ios-metadata.md` 7절) | 국가를 늘리려면 수출 규정 답을 다시 정한다 |
+| 웹 페이지 호스팅 | **기본값으로 정함(2026-11-16): GitHub Pages.** 무료이고 주소가 고정된다(`docs/legal/웹페이지_게시방법.md`) | 다른 곳에 올리면 URL만 바꾼다 |
+| 오너 정보 | 미정 | 운영자 이름, 연락처 이메일, 심사용 전화번호, 시행일. 알려 주면 Claude가 문서 전체에 채우고 `TERMS_VERSION`을 시행일로 바꾼다 |
 | 04:00을 넘는 일정 | 시작 시각 + 학습 분 + 회고 3분이 04:00을 넘으면 목표를 만들 수 없다 | 유지할지, 하루 경계를 사람마다 다르게 둘지 |
 
 ## 1. 실행 순서
@@ -26,7 +29,7 @@
 | 2 | Supabase 프로젝트 생성 | 서버(DB, 인증, AI 함수)가 여기 있다 | supabase.com 대시보드. 리전은 서울(ap-northeast-2) 권장 | Project URL과 anon key는 7번 EAS 환경변수로. service role key와 access token은 본인 PC에만 둔다. 처리방침의 `[리전]`을 채운다 |
 | 3 | Gemini API 키 발급과 결제 연결 | AI 수업 전부가 이 키로 돈다. 무료 등급은 입력이 Google 제품 개선에 쓰일 수 있어 실사용자 데이터는 유료 등급으로 처리한다 | Google AI Studio. 결제 계정 연결, Google Cloud 예산 알림과 지출 상한 설정 | `npx supabase secrets set GEMINI_API_KEY=<키>`. 선택: `npx supabase secrets set AI_MODEL_MAIN=gemini-3.8-flash AI_MODEL_LIGHT=gemini-3.5-flash-lite AI_DAILY_LIMIT=150 AI_GOAL_SETUP_LIMIT=30 AI_GLOBAL_DAILY_LIMIT=20000`. `AI_FAKE`는 넣지 않는다 |
 | 4 | 마이그레이션 적용과 함수 배포 | 표, 권한, 상태 변경 RPC, cron, AI 함수를 운영에 올린다 | 저장소 폴더 | `npx supabase link --project-ref <ref>` → `npx supabase db push` → `npx supabase functions deploy goal-setup lesson-turn review-quiz retro reflection delete-account`. 대시보드 Integrations > Cron에서 작업(포기 확정, 정지 해제, 매시 판정, 매일 보관 삭제)이 켜졌는지 본다 |
-| 5 | Supabase 인증 설정 | 로컬 `config.toml`은 운영에 적용되지 않는다. 비밀번호 가입으로 남의 이메일을 선점하는 길을 막는다 | 대시보드 > Authentication | Confirm email 켜기, Secure password change 켜기, 최소 비밀번호 12자. Email Templates의 Magic Link와 Confirm signup 본문을 `supabase/templates/otp.html` 내용으로 바꾼다(6자리 코드). 커스텀 SMTP를 연결한다(기본 SMTP는 발송량이 매우 적다). 처리방침의 `[SMTP 제공자]`를 채운다. 끝나면 OTP 가입과 재로그인을 한 번 해 본다 |
+| 5 | Supabase 인증 설정 | 로컬 `config.toml`은 운영에 적용되지 않는다 | 대시보드 > Authentication | **2026-11-16: 이 칸의 안내는 OTP 가입 때 것이라 따르지 않는다.** 지금 맞는 값은 Confirm email 끄기, 최소 비밀번호 8자(`src/app/auth.tsx` `PASSWORD_MIN`과 같게), SMTP와 메일 템플릿 불필요다. 12자로 두면 앱이 받은 8~11자 비밀번호 가입이 서버에서 실패한다. 아래는 옛 안내다: Confirm email 켜기, Secure password change 켜기, 최소 비밀번호 12자. Email Templates의 Magic Link와 Confirm signup 본문을 `supabase/templates/otp.html` 내용으로 바꾼다(6자리 코드). 커스텀 SMTP를 연결한다(기본 SMTP는 발송량이 매우 적다). 처리방침의 `[SMTP 제공자]`를 채운다. 끝나면 OTP 가입과 재로그인을 한 번 해 본다 |
 | 6 | 이메일 해시 키 확인 | 탈퇴 뒤 재가입 정지 승계에 쓰는 비밀 키다. 출시 뒤 바꾸면 정지를 피할 수 있다 | SQL Editor | `select key from app_private.config;`로 `email_hash_pepper` 행이 있는지만 본다. 값은 화면에 띄우지 않는다 |
 | 7 | EAS 환경변수와 Android 재빌드 | `eas init`은 끝났다(projectId 연결됨). 지금 AAB는 운영 값 없이 빌드돼 설정 오류 화면이 뜬다 | 터미널 | `npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_SUPABASE_URL --value <URL> --visibility plaintext`. 같은 방식으로 `EXPO_PUBLIC_SUPABASE_ANON_KEY`, 선택으로 `EXPO_PUBLIC_SENTRY_DSN`. preview 환경에도 넣는다. 그다음 `npx eas-cli@latest build --profile production --platform android` |
 | 8 | Apple Developer Program 가입 | iOS 빌드와 제출에 필요하다. 연 99달러 | developer.apple.com | 가입 뒤 `npx eas-cli@latest build --profile production --platform ios`를 대화형으로 한 번 돌려 인증서와 프로필을 만든다. 비대화형 시도는 "Credentials are not set up"에서 멈췄다 |
@@ -61,13 +64,17 @@
 | 운영 값이 든 Android 빌드 | 미실행 | 운영 Supabase가 없다. 빌드 자체(네이티브 컴파일, 정확 알람 모듈)는 성공했다 |
 | 실기기 동작 | 미검증 | 2절 목록 |
 | 두 기기 같은 계정 | 미검증 | 서버가 이기는 구조만 코드로 확인했다 |
-| 운영 인증 설정 | 미검증 | 로컬에서 같은 설정으로 OTP 가입과 재로그인, 비밀번호 가입 세션 미발급을 확인했다. 운영은 5번에서 확인한다 |
+| 운영 인증 설정 | 미검증 | 운영 대시보드의 Confirm email 꺼짐과 최소 비밀번호 8자를 확인하지 않았다(1절 5번, 6.2절 12번) |
+| 미국 수출규정 연말 보고 | 미확인 | Apple은 암호화 면제 대상이어도 연말 보고서가 필요할 수 있다고만 적는다. EAR 원문을 보지 않았다. 대한민국만 배포하면 지금 설정(`false`)을 유지한다(`store/ios-metadata.md` 7절) |
+| Expo 데이터 처리 약관 | 미확인 | 처리방침 6절은 수탁자별 데이터 처리 약관에 동의했다고 쓴다. Supabase와 Google은 확인했고 Expo는 확인하지 못했다. 오너가 expo.dev 계정 설정에서 DPA 동의 여부를 본다 |
+| 콘솔 메뉴 이름 | 미확인 | `store/콘솔입력표.md`는 공식 문서 기준이다. 실제 화면 이름이 다르면 그 표를 고친다 |
+| 신고 "⋯" 메뉴 노출 | 미확인 | 심사자가 신고 기능을 찾는지 실기기에서 보지 않았다(5.2절, 5.3절) |
 
 ## 4. 출시 차단 항목
 
 1. 처리방침과 약관의 오너 정보 채우기와 웹 게시(12번). 법무 확인은 2026-11-16에 끝났다.
 2. AI 평가 합격(16번).
-3. 운영 인증 설정에서 "Confirm email" 끄기 확인(6.2절 12번).
+3. 운영 인증 설정에서 "Confirm email" 끄기와 최소 비밀번호 8자 확인(6.2절 12번).
 4. 운영 Supabase와 EAS 환경변수 설정 뒤 다시 빌드(2~7번).
 
 ## 5. UX 고도화 뒤 사람 확인
@@ -142,7 +149,7 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 
 | 순서 | 할 일 | 상태와 메모 |
 |---|---|---|
-| 1 | 회원가입, 이메일 작업 | 운영 메일 템플릿이 기본값이라 코드 대신 링크가 간다. Confirm signup과 Magic Link를 `supabase/templates/otp.html`로 바꾸고 OTP 길이 6을 확인한다. Confirm email, Secure password change, 비밀번호 12자도 켠다. 지금은 기본 이메일 발송을 쓴다(시간당 몇 통). 테스터가 늘기 전에 커스텀 SMTP를 연결하고 처리방침 `[SMTP 제공자]`를 채운다 |
+| 1 | 회원가입, 이메일 작업 | **폐기(2026-11-16). 12번을 따른다.** 옛 안내: 운영 메일 템플릿이 기본값이라 코드 대신 링크가 간다. Confirm signup과 Magic Link를 `supabase/templates/otp.html`로 바꾸고 OTP 길이 6을 확인한다. Confirm email, Secure password change, 비밀번호 12자도 켠다. 지금은 기본 이메일 발송을 쓴다(시간당 몇 통). 테스터가 늘기 전에 커스텀 SMTP를 연결하고 처리방침 `[SMTP 제공자]`를 채운다 |
 | 2 | iPhone에서 실제 흐름 확인 | 1번 뒤 가입, 목표 정하기, 다음 날 학습, 회고를 실제 Gemini로 한 번 돈다. 5.2 실기기 목록도 이 기기로 본다 |
 | 3 | Android preview 빌드 | `npx eas-cli@latest build --profile preview --platform android`. 옛 AAB는 옛 번들 ID라 못 쓴다 |
 | 4 | AI 평가 | `GEMINI_API_KEY=<키> npm run eval`. 출시 차단 항목이다 |
@@ -153,7 +160,7 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 | 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다. 순서는 `store/콘솔입력표.md` 0.1 |
 | 10 | 커밋과 원격 저장소 | `app.json` 번들 ID, `docs/기획서.md` v9, 새 문서 8개가 커밋되지 않았다. 원격 저장소가 없다 |
 | 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. `npx supabase login` 뒤 `npx supabase functions deploy lesson-turn --project-ref tdeogkrelzyilpqtrptu`. 또 403이면 대시보드에서 계정 역할(Owner, Admin)을 확인한다 |
-| 12 | 운영 인증 설정 확인 | 2026-10-27부터 이메일과 비밀번호로 가입하고 이메일 인증이 없다. 앱은 메일을 보내지 않아 커스텀 SMTP가 필요 없다. 대신 운영 대시보드의 "Confirm email"이 꺼져 있어야 가입 때 세션이 나온다(`src/lib/api.ts` `signUpOrIn`). 1절 5번과 6.2절 1번의 OTP, 메일 템플릿, Confirm email 켜기 안내는 그 전 방식이다. 따르지 않는다 |
+| 12 | 운영 인증 설정 확인 | 2026-10-27부터 이메일과 비밀번호로 가입하고 이메일 인증이 없다. 앱은 메일을 보내지 않아 커스텀 SMTP가 필요 없다. 대신 운영 대시보드의 "Confirm email"이 꺼져 있어야 가입 때 세션이 나온다(`src/lib/api.ts` `signUpOrIn`). 최소 비밀번호 길이는 앱과 같은 8자로 둔다(`src/app/auth.tsx` `PASSWORD_MIN`). 1절 5번과 6.2절 1번의 OTP, 메일 템플릿, Confirm email 켜기 안내는 그 전 방식이다. 따르지 않는다 |
 | 13 | 앱 안 공지 수단 | 약관 제3조와 처리방침 15절이 바꾸기 7일, 30일 전에 앱 안에서 알린다고 약속한다. 지금 앱에 공지 기능이 없다. 첫 개정 전에 만든다 |
 | 14 | 운영 Supabase 프로젝트 확인 | 기록이 "그래고"(`nksvcgprsefxigyzuisk`)와 "15min"(`tdeogkrelzyilpqtrptu`)으로 갈린다. `.env.local`과 CLI 연결은 15min이다. 두 프로젝트 모두 서울(ap-northeast-2)이라 문서에는 영향이 없다(2026-11-16 DNS로 확인). 배포 전에 오너가 정한다 |
 | 15 | Sentry를 켤 때 | 지금 운영 빌드는 Sentry가 꺼져 있어 처리방침과 라벨에서 뺐다. DSN을 넣기 전에 `docs/legal/확인기록.md` 4절의 줄을 되살린다 |
