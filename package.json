@@ -65,7 +65,8 @@
     "test:functions": "deno test -A supabase/functions",
     "eval": "deno run -A evals/run.ts",
     "sync:rules": "tsx scripts/sync-rules.ts",
-    "sync:legal": "tsx scripts/sync-legal.ts"
+    "sync:legal": "tsx scripts/sync-legal.ts",
+    "build:legal-web": "tsx scripts/build-legal-web.ts"
   },
   "private": true
 }

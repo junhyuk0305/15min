@@ -24,7 +24,7 @@ Graego is an English conversation learning app that makes users stick to a goal 
 DEMO ACCOUNT
 Email: [REVIEW_EMAIL]
 Password: [REVIEW_PASSWORD]
-1. On the sign-in screen, enter the email above, check the three required consent boxes (age 18+, Terms and Privacy Policy, AI processing and overseas transfer), then tap "코드 받기". Because it is the review account, a password field appears instead of the 6-digit email code. Enter the password.
+1. On the sign-in screen, enter the email above, check the three required consent boxes (age 18+, Terms and Privacy Policy, AI processing and overseas transfer), then tap "다음". Enter the password above in both password fields and tap "가입 또는 로그인하기". There is no email verification.
 2. The demo account already has an active goal. Tap the goal card on the Home tab to start today's learning right away.
 3. Normal users start the day after they create a goal. The demo account is set up so you can see the learning flow without waiting.
 
@@ -49,7 +49,7 @@ Settings (설정) > Delete account (계정 삭제) at the bottom. Deletion happe
 
 AI
 Learning chats are processed by the Google Gemini API through our server. At sign-up, users give a separate, required consent to AI processing by Google Gemini API and the related overseas data transfer. The consent time is stored. It is also described in the Privacy Policy.
-Users can report any coach, partner or reflection reply inside the app without leaving it. Reports are stored for us to review.
+Users can report any AI reply (coach, partner, goal-setup coach, reflection) inside the app without leaving it: long-press the reply, or tap the "⋯" menu at the top right of the chat screen, then tap "신고하기" and pick a reason. Reports are stored for us to review.
 Sign-up is limited to users aged 18 or older.
 
 There is no chat between users and no user content is shared with other users.
@@ -65,13 +65,13 @@ Contact: [운영자 이름], [연락처 이메일]
 
 | 본문 문장 | 지금 상태 |
 |---|---|
-| 데모 계정은 비밀번호 입력란이 뜬다 | 결정로그 "심사용 데모 계정 판별". `login_method` RPC |
-| 데모 계정은 바로 학습을 시작할 수 있다 | 시드 데이터로 맞춰야 합니다. 심사자가 아무 시각에 열어도 시작되는지 확인 `[앱 확인 필요]` |
+| 비밀번호 두 칸에 넣고 로그인한다 | 반영. 2026-10-27부터 모든 계정이 이메일과 비밀번호로 가입하고 로그인한다(`supabase/migrations/20261027000100_password_signup.sql`, `src/lib/api.ts` `signUpOrIn`). 확인 칸도 늘 받는다(결정로그 2026-10-28) |
+| 데모 계정은 바로 학습을 시작할 수 있다 | 반영. `supabase/scripts/create-review-account.sql`이 오늘부터 매일, 04:01 시작, 10분 목표를 만듭니다. 하루가 04:00에 시작하므로 심사자가 언제 열어도 그날 학습이 열립니다. 제출 직전에 직접 로그인해 확인합니다 |
 | 알림을 거부해도 앱이 동작한다 | 반영. 거부해도 온보딩이 이어지고 홈에 붉은 배너와 설정 열기 버튼이 뜹니다 |
 | 정지 중에도 계정 삭제, 이용약관, 개인정보처리방침을 쓸 수 있다 | 반영. 정지 화면과 영구 정지 화면에 세 텍스트 링크가 있습니다 |
 | 가입 때 AI 처리에 동의한다 | 반영. 가입 화면의 별도 필수 동의. 동의 시각을 저장합니다 |
-| AI 응답을 앱 안에서 신고할 수 있다 | 반영. 코치, 상대, 반성문 응답의 신고 버튼. `message_reports`에 메시지 ID, 사유, 시각 저장. 목표 설정 대화의 코치 응답에는 버튼이 없습니다. 본문의 "any coach"가 맞으려면 이것을 고친 빌드를 제출합니다 `[앱 변경 필요]` |
+| AI 응답을 앱 안에서 신고할 수 있다 | 반영. 길게 누르기와 헤더 "⋯" 메뉴. 학습, 회고, 복습, 반성문은 `report_message`, 목표 설정 대화는 `report_ai_text`(`src/app/goal/new.tsx:131`)로 `message_reports`에 저장합니다 |
 | 만 18세 이상만 가입한다 | 반영 |
-| 데모 계정도 동의 체크 3개를 해야 코드 받기 버튼이 눌린다 | 반영. `src/app/auth.tsx`의 `allAgreed` |
+| 동의 체크 3개를 해야 "다음" 버튼이 눌린다 | 반영. `src/app/auth.tsx`의 `allAgreed` |
 | 정확한 알람 권한이 없을 때 안내한다 | 반영. 홈 배너와 "알람 및 리마인더" 설정 이동. 실기기 확인은 사람 필요 |
-| 앱 이름 영문 표기 Graego | HANDOFF 1번에서 확정합니다 `[가정]` |
+| 앱 이름 영문 표기 Graego | 앱 이름은 "그래고"입니다. 심사자용 영문 표기로만 씁니다 |

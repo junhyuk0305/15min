@@ -11,11 +11,11 @@
 | 항목 | 지금 상태 | 고를 것 |
 |---|---|---|
 | 첫날 당일 체험 학습 | 기획서 5.1대로 목표 설정 다음 날부터 시작 | 설정 당일 짧은 체험 학습을 둘지 |
-| 가입 연령 | 만 18세 이상. MP 3절은 14세였다. Gemini API 추가 약관(2026-04-28)이 18세 미만이 접근할 가능성이 높은 앱에서 API 사용을 금지한다 | 18세 유지, 또는 14세로 내리고 AI 공급자를 바꿀지 |
-| 삭제 계정 해시 보관 1년 | 1년 뒤 해시를 지우면 영구 정지된 이메일로 다시 가입할 수 있다 | 보관 기간 |
-| 신고 보관 1년 `[가정]` | 계정과 분리된 날로부터 1년 뒤 매일 파기한다(마이그레이션 `20261018001000`). 처리방침 3절, 3.2, 9절에 적었다 | 1년 유지 또는 변경. 바꾸면 `purge_old_data`와 처리방침을 함께 고친다 |
+| 가입 연령 | **정함(2026-11-16): 만 18세 이상.** Gemini API 약관이 18세 이상을 요구한다. 약관, 처리방침, 스토어 값(App Store 18+, Play 18세 이상만)이 모두 이 기준이다 | 바꾸려면 AI 공급자부터 바꾼다 |
+| 삭제 계정 해시 보관 1년 | **기본값으로 정함(2026-11-16): 1년.** 코드, 처리방침 3.2, 약관 제10조가 1년이다. 근거는 정당한 이익(법 제15조 제1항 제6호). 1년 뒤 같은 이메일로 다시 가입하면 영구 정지가 풀린다 | 늘리면 근거가 약해진다(`docs/legal/확인기록.md` 6절 2번). 바꾸면 `purge_old_data`와 두 문서를 함께 고친다 |
+| 신고 보관 1년 | **기본값으로 정함(2026-11-16): 1년.** 계정과 분리된 날로부터 1년 뒤 매일 파기한다(마이그레이션 `20261018001000`) | 바꾸면 `purge_old_data`와 처리방침을 함께 고친다 |
 | 반성문과 알림의 외모 언급 | 사용자가 쓴 이유에 외모가 있을 때만 언급한다(기획서 9.1) | App Store 1.1 위험을 감수할지, 1차에서 뺄지 |
-| 포기 대기 중 탈퇴 | 탈퇴하면 그 포기를 확정으로 센다. 약관규제법상 불이익 조항일 수 있다 `[법무 확인]` | 유지할지 |
+| 포기 대기 중 탈퇴 | **기본값으로 정함(2026-11-16): 유지.** 삭제는 막지 않고, 1년 안에 다시 가입할 때만 확정 1회가 이어진다. 약관법 제9조 위험이 조금 남는다(`docs/legal/확인기록.md` 6절 1번) | 없애려면 `delete_user_data`의 `apply_giveup_penalty` 호출과 약관 제10조 제10항, 처리방침 3.2, 앱 삭제 확인 문구를 함께 고친다 |
 | 04:00을 넘는 일정 | 시작 시각 + 학습 분 + 회고 3분이 04:00을 넘으면 목표를 만들 수 없다 | 유지할지, 하루 경계를 사람마다 다르게 둘지 |
 
 ## 1. 실행 순서
@@ -33,9 +33,9 @@
 | 9 | App Store Connect 앱 생성과 API 키 | `eas submit`의 자격 증명이다 | App Store Connect | 앱 숫자 ID를 `eas.json`의 `submit.production.ios.ascAppId`에 넣는다(지금 비어 있다). 메타데이터는 `store/ios-metadata.md`, 개인정보 라벨은 `store/privacy-labels.md` |
 | 10 | Google Play Console 가입 | Android 제출에 필요하다. 25달러. 신규 개인 계정은 비공개 테스트 12명 14일 조건이 있다 | play.google.com/console | 앱 생성. 첫 업로드는 Console에서 손으로 한다. 등록정보 `store/android-listing.md`, 데이터 보안 양식 `store/privacy-labels.md`, 대상 연령 18세 이상 |
 | 11 | Play 서비스 계정 JSON | `eas submit` Android 자격 증명이다 | Google Cloud 콘솔, Play Console API 접근 | 파일을 저장소 루트에 `google-service-account.json`으로 둔다(git 무시됨). `npx eas-cli@latest submit --platform android --profile production` |
-| 12 | 처리방침과 약관 확정, 공개 URL 게시 | 스토어 등록 필수. 지금 앱 안 약관 화면에 `[운영자 이름]`, `[시행일]`, `[법무 확인]` 같은 초안 표시가 그대로 보인다. 이대로 내면 반려된다 | `docs/legal/*.md` | 자리표시자를 채우고 `[법무 확인]`을 변호사와 확인한 뒤 표시를 지운다. `npm run sync:legal`로 앱 문구에 반영한다. 처리방침, 약관, 지원, 계정 삭제 요청 웹 페이지를 게시한다(Play는 앱 안 삭제가 있어도 웹 삭제 페이지를 요구한다). URL을 스토어 등록정보와 `store/*.md` 자리표시자에 넣는다. `src/lib/api.ts`의 `TERMS_VERSION`을 시행일로 맞춘다. 웹으로 들어온 삭제 요청을 처리할 운영 절차도 정한다 |
-| 13 | 심사용 데모 계정 | Apple 2.1, Play 앱 접근 심사에 필요하다. 비밀번호 로그인은 이 이메일에만 열린다 | 터미널(psql) | 추측하기 어려운 이메일과 20자 이상 비밀번호로 `psql "$SUPABASE_DB_URL" -v review_email='<이메일>' -v review_password='<비밀번호>' -f supabase/scripts/create-review-account.sql`. 값은 스토어 심사 메모에만 쓴다(`store/review-notes.md`의 `[REVIEW_EMAIL]`). 심사자가 포기나 삭제를 눌러 볼 수 있으니 제출 직전마다 다시 실행한다 |
-| 14 | 정확한 알람 권한 신고 | Android 12 이상에서 1분 간격 독촉에 `SCHEDULE_EXACT_ALARM`을 쓴다. 알람 앱이 아니므로 `USE_EXACT_ALARM`은 쓰지 않는다 | Play Console 앱 콘텐츠 | 권한 선언 양식이 나오면 `store/review-risks.md` 6절 문구를 쓴다 |
+| 12 | 처리방침과 약관 확정, 공개 URL 게시 | 스토어 등록 필수 | `docs/legal/*.md`, `site/` | **2026-11-16 진행.** `[법무 확인]`, `[가정]`을 공식 원문과 코드로 처리했다(`docs/legal/확인기록.md`). 앱 문구에 반영했다. 웹 페이지 4개는 `site/`에 있다(`npm run build:legal-web`). 웹 삭제 요청 절차는 `docs/legal/삭제요청_운영절차.md`. **남은 일:** 운영자 이름, 연락처 이메일, 시행일을 정한다 → Claude가 채우고 `TERMS_VERSION`을 시행일로 바꾼다 → `docs/legal/웹페이지_게시방법.md`대로 GitHub Pages에 올린다 → URL을 채운다. `TERMS_VERSION`은 가입 때만 저장되고 다시 동의를 받는 코드가 없어 기존 사용자에게 영향이 없다 |
+| 13 | 심사용 데모 계정 | Apple 2.1, Play 앱 접근 심사에 필요하다. 비밀번호 로그인은 이 이메일에만 열린다. 스크립트가 바로 학습할 수 있는 목표를 만든다 | 터미널(psql). 순서는 `store/콘솔입력표.md` 0.1 | 추측하기 어려운 이메일과 20자 이상 비밀번호로 `psql "$SUPABASE_DB_URL" -v review_email='<이메일>' -v review_password='<비밀번호>' -f supabase/scripts/create-review-account.sql`. 값은 스토어 심사 메모에만 쓴다(`store/review-notes.md`의 `[REVIEW_EMAIL]`). 심사자가 포기나 삭제를 눌러 볼 수 있으니 제출 직전마다 다시 실행한다 |
+| 14 | 정확한 알람 권한 신고 | Android 12 이상에서 1분 간격 독촉에 `SCHEDULE_EXACT_ALARM`을 쓴다. 알람 앱이 아니므로 `USE_EXACT_ALARM`은 쓰지 않는다 | Play Console 앱 콘텐츠 | **2026-11-16 확인: 신고 양식은 `USE_EXACT_ALARM`에만 있다. 할 일 없음.** 혹시 질문이 나오면 `store/review-risks.md` 6절 문구를 쓴다 |
 | 15 | 실기기 확인 | 웹으로는 볼 수 없는 것들이다 | iOS, Android 각 1대. production 빌드 | 2절 목록 |
 | 16 | AI 평가 실행과 표본 훑어보기 | AI 수업 품질은 실제 모델로만 잴 수 있다. 합격선을 하나라도 못 넘으면 출시하지 않는다(MP 7.1) | 터미널 | `GEMINI_API_KEY=<키> npm run eval`(약 250회 소량 과금 호출). 결과는 `evals/report.md`. `evals/sample-for-human.md` 20건을 읽어 본다 |
 | 17 | 미실행 검증 처리 | 3절 | | |
@@ -65,9 +65,9 @@
 
 ## 4. 출시 차단 항목
 
-1. 처리방침과 약관의 초안 표시 제거와 법무 확인(12번).
+1. 처리방침과 약관의 오너 정보 채우기와 웹 게시(12번). 법무 확인은 2026-11-16에 끝났다.
 2. AI 평가 합격(16번).
-3. 0절 가입 연령 결정.
+3. 운영 인증 설정에서 "Confirm email" 끄기 확인(6.2절 12번).
 4. 운영 Supabase와 EAS 환경변수 설정 뒤 다시 빌드(2~7번).
 
 ## 5. UX 고도화 뒤 사람 확인
@@ -148,8 +148,12 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 | 4 | AI 평가 | `GEMINI_API_KEY=<키> npm run eval`. 출시 차단 항목이다 |
 | 5 | 테스터 배포 방식 | Android는 APK 링크. iOS는 몇 명이면 기기 등록 뒤 재빌드, 많으면 TestFlight(App Store Connect 앱 생성, `ascAppId`, production 빌드와 submit) |
 | 6 | 비용 안전판 | Google Cloud 예산 알림과 지출 상한 |
-| 7 | 약관과 처리방침 | 1절 12번. 자리표시자, 법무 확인, 공개 URL |
+| 7 | 약관과 처리방침 | 1절 12번. 법무 확인 끝(2026-11-16). 남은 것은 오너 정보 3개, 게시, URL. 콘솔 값은 `store/콘솔입력표.md` |
 | 8 | 결정 대기 | 0절(가입 연령 등)과 5.3절 |
-| 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다 |
+| 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다. 순서는 `store/콘솔입력표.md` 0.1 |
 | 10 | 커밋과 원격 저장소 | `app.json` 번들 ID, `docs/기획서.md` v9, 새 문서 8개가 커밋되지 않았다. 원격 저장소가 없다 |
 | 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. `npx supabase login` 뒤 `npx supabase functions deploy lesson-turn --project-ref tdeogkrelzyilpqtrptu`. 또 403이면 대시보드에서 계정 역할(Owner, Admin)을 확인한다 |
+| 12 | 운영 인증 설정 확인 | 2026-10-27부터 이메일과 비밀번호로 가입하고 이메일 인증이 없다. 앱은 메일을 보내지 않아 커스텀 SMTP가 필요 없다. 대신 운영 대시보드의 "Confirm email"이 꺼져 있어야 가입 때 세션이 나온다(`src/lib/api.ts` `signUpOrIn`). 1절 5번과 6.2절 1번의 OTP, 메일 템플릿, Confirm email 켜기 안내는 그 전 방식이다. 따르지 않는다 |
+| 13 | 앱 안 공지 수단 | 약관 제3조와 처리방침 15절이 바꾸기 7일, 30일 전에 앱 안에서 알린다고 약속한다. 지금 앱에 공지 기능이 없다. 첫 개정 전에 만든다 |
+| 14 | 운영 Supabase 프로젝트 확인 | 기록이 "그래고"(`nksvcgprsefxigyzuisk`)와 "15min"(`tdeogkrelzyilpqtrptu`)으로 갈린다. `.env.local`과 CLI 연결은 15min이다. 두 프로젝트 모두 서울(ap-northeast-2)이라 문서에는 영향이 없다(2026-11-16 DNS로 확인). 배포 전에 오너가 정한다 |
+| 15 | Sentry를 켤 때 | 지금 운영 빌드는 Sentry가 꺼져 있어 처리방침과 라벨에서 뺐다. DSN을 넣기 전에 `docs/legal/확인기록.md` 4절의 줄을 되살린다 |
