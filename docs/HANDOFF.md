@@ -159,7 +159,7 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 | 8 | 결정 대기 | 0절(가입 연령 등)과 5.3절 |
 | 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다. 순서는 `store/콘솔입력표.md` 0.1 |
 | 10 | 커밋과 원격 저장소 | `app.json` 번들 ID, `docs/기획서.md` v9, 새 문서 8개가 커밋되지 않았다. 원격 저장소가 없다 |
-| 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. `npx supabase login` 뒤 `npx supabase functions deploy lesson-turn --project-ref tdeogkrelzyilpqtrptu`. 또 403이면 대시보드에서 계정 역할(Owner, Admin)을 확인한다 |
+| 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. 2026-11-17 확인: 운영은 "그래고"(`nksvcgprsefxigyzuisk`)다. 403은 그래고가 없는 다른 계정으로 로그인해서 났다. 그래고의 함수 6개는 모두 2026-10-22 배포본이고, 마이그레이션 `20261027000100`이 빠져 있다. 10-28 배포는 "15min"(`tdeogkrelzyilpqtrptu`, 운영 아님)으로 갔다. 배포 명령은 `npx supabase functions deploy <함수> --project-ref nksvcgprsefxigyzuisk` |
 | 12 | 운영 인증 설정 확인 | 2026-10-27부터 이메일과 비밀번호로 가입하고 이메일 인증이 없다. 앱은 메일을 보내지 않아 커스텀 SMTP가 필요 없다. 대신 운영 대시보드의 "Confirm email"이 꺼져 있어야 가입 때 세션이 나온다(`src/lib/api.ts` `signUpOrIn`). 최소 비밀번호 길이는 앱과 같은 8자로 둔다(`src/app/auth.tsx` `PASSWORD_MIN`). 1절 5번과 6.2절 1번의 OTP, 메일 템플릿, Confirm email 켜기 안내는 그 전 방식이다. 따르지 않는다 |
 | 13 | 앱 안 공지 수단 | 약관 제3조와 처리방침 15절이 바꾸기 7일, 30일 전에 앱 안에서 알린다고 약속한다. 지금 앱에 공지 기능이 없다. 첫 개정 전에 만든다 |
 | 14 | 운영 Supabase 프로젝트 확인 | 기록이 "그래고"(`nksvcgprsefxigyzuisk`)와 "15min"(`tdeogkrelzyilpqtrptu`)으로 갈린다. `.env.local`과 CLI 연결은 15min이다. 두 프로젝트 모두 서울(ap-northeast-2)이라 문서에는 영향이 없다(2026-11-16 DNS로 확인). 배포 전에 오너가 정한다 |
