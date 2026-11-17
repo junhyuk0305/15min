@@ -61,7 +61,7 @@
 - 테스트: `npx deno test -A supabase/functions`(deno가 PC에 없으면 npx로), `npm test`, `npm run typecheck`, `npx expo lint`, `npm run check:static`, `npx supabase test db`.
 
 운영:
-- Supabase 프로젝트 ref `tdeogkrelzyilpqtrptu`. CLI는 연결돼 있다. 운영 데이터는 오너 확인 없이 쓰거나 지우지 않는다. 읽기 조회는 해도 된다.
+- Supabase 운영 프로젝트는 그래고(ref `nksvcgprsefxigyzuisk`)다. CLI는 연결돼 있다. 운영 데이터는 오너 확인 없이 쓰거나 지우지 않는다. 읽기 조회는 해도 된다.
 - Gemini 키는 Supabase secrets에만 있다. 로컬 eval을 돌리려면 오너에게 키를 환경변수로 넣어 달라고 한다. 키를 채팅에 받지 않는다.
 - 운영 실호출은 2026-10-27 기준 확인용 몇 건뿐이다. 실측 데이터가 적으면 그렇다고 말하고 eval이나 스크립트 호출로 보충한다.
 

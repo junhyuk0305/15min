@@ -142,6 +142,7 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 - 운영 Supabase 프로젝트 "그래고"(서울, ref `nksvcgprsefxigyzuisk`)에 연결했다. 마이그레이션 11개 적용, 함수 6개 배포, cron 4개 켜짐, `email_hash_pepper` 있음.
 - `GEMINI_API_KEY`를 서버 비밀 값에 넣었다. 선택 값(`AI_MODEL_*`, 한도)은 넣지 않아 코드 기본값으로 돈다.
 - EAS production, preview 환경에 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`를 넣었다. development 환경과 Sentry DSN은 비어 있다.
+- 2026-11-17 정리: 운영 DB는 그래고 하나다. 그 전까지 CLI 연결, `.env.local`, EAS production·preview, 웹판이 옛 프로젝트 "15min"(오너가 삭제)을 가리켰다. 10-28 함수 배포도 그쪽으로 갔다. 이날 CLI 연결, `.env.local`, EAS 값을 그래고로 바꿨다. 이 줄 말고 다른 곳의 옛 프로젝트 기록은 지웠다.
 - 번들 ID를 `com.dochackchack.graego`로 바꿨다(iOS, Android). slug와 EAS 프로젝트는 그대로다.
 - iOS preview(internal) 빌드를 iPhone 1대에 설치했다. 배포 인증서는 같은 팀의 기존 인증서를 재사용했다. 원격 푸시(APNs)는 설정하지 않았다(로컬 알림만 쓴다).
 
@@ -159,8 +160,8 @@ UX 고도화 중 묻지 않고 기본값으로 정했고, 오너가 보고 바�
 | 8 | 결정 대기 | 0절(가입 연령 등)과 5.3절 |
 | 9 | 심사용 데모 계정 | 1절 13번. 운영 DB에는 아직 없다. 순서는 `store/콘솔입력표.md` 0.1 |
 | 10 | 커밋과 원격 저장소 | `app.json` 번들 ID, `docs/기획서.md` v9, 새 문서 8개가 커밋되지 않았다. 원격 저장소가 없다 |
-| 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. 2026-11-17 확인: 운영은 "그래고"(`nksvcgprsefxigyzuisk`)다. 403은 그래고가 없는 다른 계정으로 로그인해서 났다. 같은 날 빠져 있던 마이그레이션 `20261027000100`을 적용하고 goal-setup, reflection을 배포했다. lesson-turn은 아직 2026-10-22 배포본이다. AI 평가 개선(`docs/메가프롬프트_AI평가개선.md`) 뒤 배포한다. 10-28 배포는 "15min"(`tdeogkrelzyilpqtrptu`, 운영 아님)으로 갔다. 배포 명령은 `npx supabase functions deploy <함수> --project-ref nksvcgprsefxigyzuisk` |
+| 11 | lesson-turn 운영 재배포 | 커밋 92b0d4b(프롬프트 분리)가 운영에 안 올라갔다. 2026-11-12 배포가 권한 오류 403으로 실패했다. 2026-11-17 확인: 운영은 "그래고"(`nksvcgprsefxigyzuisk`)다. 403은 그래고가 없는 다른 계정으로 로그인해서 났다. 같은 날 빠져 있던 마이그레이션 `20261027000100`을 적용하고 goal-setup, reflection을 배포했다. lesson-turn은 아직 2026-10-22 배포본이다. AI 평가 개선(`docs/메가프롬프트_AI평가개선.md`) 뒤 배포한다. 배포 명령은 `npx supabase functions deploy <함수> --project-ref nksvcgprsefxigyzuisk` |
 | 12 | 운영 인증 설정 확인 | 2026-10-27부터 이메일과 비밀번호로 가입하고 이메일 인증이 없다. 앱은 메일을 보내지 않아 커스텀 SMTP가 필요 없다. 대신 운영 대시보드의 "Confirm email"이 꺼져 있어야 가입 때 세션이 나온다(`src/lib/api.ts` `signUpOrIn`). 최소 비밀번호 길이는 앱과 같은 8자로 둔다(`src/app/auth.tsx` `PASSWORD_MIN`). 1절 5번과 6.2절 1번의 OTP, 메일 템플릿, Confirm email 켜기 안내는 그 전 방식이다. 따르지 않는다 |
 | 13 | 앱 안 공지 수단 | 약관 제3조와 처리방침 15절이 바꾸기 7일, 30일 전에 앱 안에서 알린다고 약속한다. 지금 앱에 공지 기능이 없다. 첫 개정 전에 만든다 |
-| 14 | 운영 Supabase 프로젝트 확인 | 기록이 "그래고"(`nksvcgprsefxigyzuisk`)와 "15min"(`tdeogkrelzyilpqtrptu`)으로 갈린다. `.env.local`과 CLI 연결은 15min이다. 두 프로젝트 모두 서울(ap-northeast-2)이라 문서에는 영향이 없다(2026-11-16 DNS로 확인). 배포 전에 오너가 정한다 |
+| 14 | 운영 Supabase 프로젝트 확인 | 끝(2026-11-17). 운영은 그래고(`nksvcgprsefxigyzuisk`, 서울) 하나다. 6.1절 마지막 줄 참고. 남은 것: 웹판 재배포, iOS preview 재빌드, 그래고 대시보드에서 "Confirm email" 끄기(12번) |
 | 15 | Sentry를 켤 때 | 지금 운영 빌드는 Sentry가 꺼져 있어 처리방침과 라벨에서 뺐다. DSN을 넣기 전에 `docs/legal/확인기록.md` 4절의 줄을 되살린다 |
