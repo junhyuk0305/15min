@@ -1,9 +1,10 @@
 // store 캐시에서 화면, 라우팅, 알림 계획이 쓰는 값을 뽑는 순수 함수. React Native를 import하지 않는다(Node 테스트용).
 import { firstLine } from './archive';
+import { copy, nagLines } from './copy';
 import type { AppGoal, Message, Profile } from './model';
-import type { PlanInput } from './plan';
+import { material, type PlanInput, type Planned } from './plan';
 import type { RouteInput } from './route';
-import { addDays, APP_TIME_ZONE, cycleOf, dayKeyOf, isStudyDay, settingsFor, type DayRow, type DayStatus, type Goal } from './rules';
+import { addDays, APP_TIME_ZONE, cycleOf, dayKeyOf, isStudyDay, localParts, settingsFor, type DayRow, type DayStatus, type Goal } from './rules';
 
 /** store가 서버에서 받아 캐시하는 값 */
 export type Cache = {
@@ -156,11 +157,12 @@ export function homeBanners(i: {
   return out;
 }
 
-/** 남은 시간이 24시간 이상이면 일과 시간("1일 9시간"). 그보다 짧으면 null이고 홈은 shortWaitOf로 센다 */
-export function longWaitOf(ms: number): { days: number; hours: number } | null {
+/** 남은 시간이 24시간 이상이면 일, 시, 분, 초("1일 9시간 24분 13초"). 그보다 짧으면 null이고 홈은 shortWaitOf로 센다 */
+// 테스트 모드(2026-12-08): 24시간이 넘어도 초까지 센다(오너 결정 17)
+export function longWaitOf(ms: number): { days: number; hours: number; minutes: number; seconds: number } | null {
   if (ms < 86_400_000) return null;
-  const hours = Math.floor(ms / 3_600_000);
-  return { days: Math.floor(hours / 24), hours: hours % 24 };
+  const s = Math.floor(ms / 1000);
+  return { days: Math.floor(s / 86_400), hours: Math.floor((s % 86_400) / 3600), minutes: Math.floor((s % 3600) / 60), seconds: s % 60 };
 }
 
 /**
@@ -237,6 +239,40 @@ export function tapStateOf(c: Cache, now: number) {
   };
 }
 
+// ---------- 테스트 모드(2026-12-08) ----------
+
+/** 알림 지금 받기에서 고르는 종류 */
+export type TestNotifyKind = 'pre' | 'start' | 'nag' | 'devil';
+
+/** 테스트 알림의 문구와 주소. plan.ts가 그 종류에 쓰는 문구를 그대로 쓴다. 활성 목표가 없으면 null */
+export function testNotifyOf(kind: TestNotifyKind, c: Cache, now: number): { body: string; url: string } | null {
+  const input = planInputOf(c, now);
+  const goal = input.goal;
+  if (!goal) return null;
+  const today = dayKeyOf(now, input.timeZone);
+  const target = settingsFor(goal, today).targetMinutes;
+  switch (kind) {
+    case 'pre':
+      return { body: copy.notify.pre(target), url: '/' };
+    case 'start':
+      return { body: copy.notify.start(target), url: '/session/reason' };
+    case 'nag':
+      return { body: nagLines(material(goal, input, today, target))[0], url: '/session/reason' };
+    case 'devil':
+      return { body: copy.notify.devil[0], url: '/' };
+  }
+}
+
+/** 예약 알림 보기의 시각. 달력 날짜와 시각("12/9 21:30") */
+export function planWhenOf(at: number, timeZone: string): string {
+  const p = localParts(at, timeZone);
+  return `${p.month}/${p.day} ${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+}
+
+/** 서버 시각으로 만든 계획을 기기 시각으로 바꾼다(계약 1.3). 시계를 옮긴 계정도 알림이 맞는 순간에 울린다 */
+export function onDeviceClock(plan: Planned[], serverOffset: number): Planned[] {
+  return plan.map((p) => ({ ...p, at: p.at - serverOffset }));
+}
 
 // ---------- 화면 상태 (MP 7.4-2) ----------
 

@@ -9,6 +9,7 @@ import { Banner } from '@/components/Banner';
 import { Coachmark, type CoachStep } from '@/components/Coachmark';
 import { ErrorLine } from '@/components/ErrorLine';
 import { StatusBanner } from '@/components/StatusBanner';
+import { TestNotifyButtons } from '@/components/TestTools';
 import { archiveTabTarget, homeRed } from '@/components/TabIcon';
 import { TextButton } from '@/components/TextButton';
 import { Big, Body, Button, Gauge, Label, Screen, useNow } from '@/components/ui';
@@ -55,10 +56,11 @@ function nextMilestone(total: number) {
   return { next, ratio: (total - prev) / (next - prev) };
 }
 
-/** 남은 시간. 24시간이 넘으면 "1일 9시간", 1시간이 넘으면 "3시간 24분", 그보다 짧으면 "24분 13초"(시각과 헷갈리지 않게, U9 D10) */
+/** 남은 시간. 24시간이 넘으면 "1일 9시간 24분 13초", 1시간이 넘으면 "3시간 24분 13초", 그보다 짧으면 "24분 13초"(시각과 헷갈리지 않게, U9 D10) */
 function countdown(ms: number): string {
   const long = longWaitOf(ms);
-  if (long) return h.longWait(long.days, long.hours);
+  // 테스트 모드(2026-12-08): 24시간이 넘어도 초까지 센다(오너 결정 17)
+  if (long) return h.longWait(long.days, long.hours, long.minutes, long.seconds);
   const w = shortWaitOf(ms);
   return 'hours' in w ? h.hoursWait(w.hours, w.minutes, w.seconds) : h.minutesWait(w.minutes, w.seconds);
 }
@@ -274,6 +276,7 @@ export default function Home() {
   const streak = streakOf(mine, goal.firstDay, today, s.weekdays);
   const c = cycleOf(today, s.startMinutes, s.targetMinutes, tz);
   const ms = nextMilestone(total);
+  const goalEnd = achieveDay(goal);
   const note = st === 'before_first' || st === 'giveup' ? null : homeNoteOf(goal, mine, today);
   // 서버에 닿지 않으면 학습 시작 버튼 자리에 안내를 둔다 (MP 7.3 서버 점검이나 5xx)
   const startBlocked = state.loadFailed;
@@ -498,6 +501,18 @@ export default function Home() {
           </View>
         )}
 
+        {/* 테스트 모드(2026-12-08): 달성일을 누적, 연속과 같은 크기로(오너 결정 16). 첫 학습 전에도 보인다. 빨강 화면은 할 일 하나만 보여 숨긴다 */}
+        {red ? null : (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}>
+            <Text style={[T.h2, { color: ink }]}>{h.achieveDate(Number(goalEnd.slice(5, 7)), Number(goalEnd.slice(8, 10)))}</Text>
+            {canAchieve(goal, today) ? (
+              <TextButton title={h.achieve} onPress={() => router.push('/goal/achieve')} style={{ alignSelf: 'flex-end', paddingHorizontal: 0 }} />
+            ) : (
+              <Text style={[T.h2, { color: ink }]}>{h.achieveLeft(daysBetween(today, goalEnd))}</Text>
+            )}
+          </View>
+        )}
+
         {st === 'giveup' ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}>
             <View ref={couponRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
@@ -507,19 +522,18 @@ export default function Home() {
               ) : null}
               {st === 'coupon' ? null : <Text style={[T.small, { color: sub }]}>{h.couponsLeft(goal.coupons)}</Text>}
             </View>
-            {canAchieve(goal, today) ? (
-              <TextButton title={h.achieve} onPress={() => router.push('/goal/achieve')} style={{ alignSelf: 'flex-end', paddingHorizontal: 0 }} />
-            ) : (
-              <Text style={[T.small, { color: sub, flexShrink: 1, textAlign: 'right' }]}>
-                {st === 'before_first' ? h.achieveAfter(goal.periodDays) : h.achieveIn(daysBetween(today, achieveDay(goal)))}
-              </Text>
-            )}
           </View>
         )}
 
         {/* 빨강 화면은 할 일 하나만 보인다. 빨강 위에서는 실패 칸 빨강이 안 보인다 */}
         {red ? null : <WeekStrip days={state.days} goal={goal} today={today} />}
         {st === 'before_first' ? <Text style={[T.small, { color: sub }]}>{h.weekHint}</Text> : null}
+
+        {/* 테스트 모드(2026-12-08): 테스트 묶음. 모든 상태에서 보인다. 출시 전에 지운다 */}
+        <View style={{ gap: S.xs, marginTop: S.md }}>
+          <Label>{copy.testMode.label}</Label>
+          <TestNotifyButtons />
+        </View>
       </Screen>
       {blend > 0 ? <Veil key={blend} /> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: PALETTES.ivory.onRed }, flashStyle]} />

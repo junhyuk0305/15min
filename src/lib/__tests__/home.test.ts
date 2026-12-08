@@ -233,13 +233,14 @@ test('정지 중 알림: 프로필의 원래 시작 시각을 먼저 쓰고, 없
   assert.equal(planInputOf({ ...EMPTY_CACHE, profile: old }, NOW).suspension, null);
 });
 
-test('홈 카운트다운: 24시간 이상이면 일과 시간, 그보다 짧으면 null', () => {
+// 테스트 모드(2026-12-08). 24시간이 넘어도 초까지 센다(오너 결정 17)
+test('홈 카운트다운: 24시간 이상이면 일, 시, 분, 초, 그보다 짧으면 null', () => {
   const H = 3_600_000;
   assert.equal(longWaitOf(23 * H + 59 * 60_000), null);
-  assert.deepEqual(longWaitOf(24 * H), { days: 1, hours: 0 });
-  // 33:33:17 → 1일 9시간
-  assert.deepEqual(longWaitOf(33 * H + 33 * 60_000 + 17_000), { days: 1, hours: 9 });
-  assert.deepEqual(longWaitOf(50 * H), { days: 2, hours: 2 });
+  assert.deepEqual(longWaitOf(24 * H), { days: 1, hours: 0, minutes: 0, seconds: 0 });
+  // 33:24:13 → 1일 9시간 24분 13초
+  assert.deepEqual(longWaitOf(33 * H + 24 * 60_000 + 13_400), { days: 1, hours: 9, minutes: 24, seconds: 13 });
+  assert.deepEqual(longWaitOf(50 * H + 59_000), { days: 2, hours: 2, minutes: 0, seconds: 59 });
 });
 
 test('홈 카운트다운: 24시간보다 짧으면 1시간 이상은 시, 분, 초, 그보다 짧으면 분과 초(시각 모양과 다르게)', () => {

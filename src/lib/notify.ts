@@ -90,9 +90,14 @@ export async function openExactAlarmSettings() {
   }
 }
 
+// 테스트 모드(2026-12-08): 알림 지금 받기의 id 머리. applyPlan이 이 알림은 지우지 않는다
+const TEST_ID = 'test-';
+
 /** 예약된 알림을 모두 지우고 계획대로 다시 건다. iOS 대기 상한(64)을 넘지 않게 자른다 */
 export async function applyPlan(plan: Planned[]) {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  // 테스트 모드(2026-12-08): 전부 지우면 5초 뒤 테스트 알림도 사라진다. 테스트 알림만 남기고 지운다. 출시 전에 cancelAllScheduledNotificationsAsync로 되돌린다
+  const pending = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(pending.filter((r) => !r.identifier.startsWith(TEST_ID)).map((r) => Notifications.cancelScheduledNotificationAsync(r.identifier)));
   await ensureChannel();
   for (const p of plan.slice(0, MAX_PENDING)) {
     await Notifications.scheduleNotificationAsync({
@@ -100,6 +105,19 @@ export async function applyPlan(plan: Planned[]) {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(p.at), channelId: CHANNEL },
     });
   }
+}
+
+/**
+ * 테스트 모드(2026-12-08): 5초 뒤 알림 하나. 누르면 onNotificationTap으로 url에 간다.
+ * kind를 넣지 않아 tapTarget이 지난 알림으로 보지 않고 경로만 따른다.
+ */
+export async function testNotify(n: { body: string; url: string }) {
+  await ensureChannel();
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${TEST_ID}${Date.now()}`,
+    content: { title: copy.notify.title, body: n.body, data: { url: n.url }, sound: true },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, channelId: CHANNEL },
+  });
 }
 
 export async function clearAll() {
