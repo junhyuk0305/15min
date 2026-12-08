@@ -78,6 +78,8 @@ type Actions = {
 
   /** 처음이면 가입, 있으면 로그인. 가입 동의 3개는 화면이 확인한 뒤 부른다 */
   signUpOrIn: (email: string, password: string) => Promise<void>;
+  /** 체험 입장(2026-12-08). 번호(1~100)로 들어온다. 가입 동의 3개는 화면이 확인한 뒤 부른다 */
+  enterTrial: (seat: number) => Promise<void>;
 
   createGoal: (input: GoalInput) => Promise<AppGoal>;
   startDay: (reason: string) => Promise<void>;
@@ -283,6 +285,9 @@ export const useApp = create<AppState>()(
         signUpOrIn: (email, password) =>
           signIn(() => api.signUpOrIn(email, password, { age_confirmed: true, ai_consent: true, terms_version: TERMS_VERSION })),
 
+        enterTrial: (seat) =>
+          signIn(() => api.enterTrial(seat, { age_confirmed: true, ai_consent: true, terms_version: TERMS_VERSION })),
+
         createGoal: (input) =>
           act(async () => {
             const goal = await api.createGoal(input);
@@ -443,6 +448,12 @@ export const useApp = create<AppState>()(
         setLeftAt: (at) => set({ leftAt: at === null ? null : { day: today(), at } }),
 
         signOut: async () => {
+          try {
+            // 체험 입장(2026-12-08). 세션을 지우기 전에 번호를 놓아야 다른 사람이 쓸 수 있다. 실패해도 로그아웃은 막지 않는다
+            await api.releaseTrialSeat();
+          } catch (e) {
+            reportError(e, 'release_seat');
+          }
           try {
             await api.signOut();
           } catch (e) {

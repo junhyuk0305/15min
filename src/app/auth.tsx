@@ -19,6 +19,9 @@ const t = copy.auth;
 // supabase/config.toml minimum_password_length와 같게 둔다. 운영은 대시보드 값을 맞춘다
 const PASSWORD_MIN = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// 체험 입장(2026-12-08). 시연과 테스트 동안 이메일 로그인 아래에서 번호(1~100)로도 바로 들어온다.
+// 번호 계정은 익명 로그인이고, 서버 trial_seats가 번호 하나에 한 사람만 받는다. 지울 때는 이 주석이 붙은 코드를 모두 지운다
+const SEAT_MAX = 100;
 
 type Step = 'email' | 'password';
 
@@ -48,6 +51,8 @@ export default function Auth() {
   const [password, setPassword] = useState('');
   // 가입인지 로그인인지는 제출해야 안다. 그래서 확인 칸을 늘 받는다. 가입 때 오타 난 비밀번호는 찾을 수 없다
   const [password2, setPassword2] = useState('');
+  // 체험 입장(2026-12-08). 숫자만 받는다
+  const [seat, setSeat] = useState('');
   const [consent, setConsent] = useState({ age: false, terms: false, ai: false });
   const [showTransfer, setShowTransfer] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,6 +77,7 @@ export default function Auth() {
     setStep('password');
   };
   const submitPassword = () => run(() => store.signUpOrIn(email, password));
+  const submitSeat = () => run(() => store.enterTrial(Number(seat)));
 
   const backToEmail = () => {
     setStep('email');
@@ -102,6 +108,10 @@ export default function Auth() {
     const typed = email.trim().length > 0;
     const badEmail = !EMAIL_RE.test(email.trim());
     const reason = !typed ? null : badEmail ? (emailDone ? t.badEmail : null) : !allAgreed ? t.needConsent : null;
+    // 체험 입장(2026-12-08). 빈 칸은 이유 없이 비활성. 범위 밖 숫자나 빠진 동의는 빨강 이유를 보인다
+    const seatNum = Number(seat);
+    const seatOk = seat.length > 0 && seatNum >= 1 && seatNum <= SEAT_MAX;
+    const seatReason = seat.length === 0 ? null : !seatOk ? t.seatRange : !allAgreed ? t.needConsent : null;
     body = (
       <>
         <H1>{t.title}</H1>
@@ -149,6 +159,33 @@ export default function Auth() {
             ) : null}
           </View>
         </View>
+        {/* 체험 입장(2026-12-08). 동의는 위 묶음을 같이 쓴다. 주 버튼은 바닥의 "다음" 하나라서 여기는 보조 버튼이다 */}
+        <View style={{ gap: S.sm, borderTopWidth: B.hair, borderColor: C.line, paddingTop: S.lg }}>
+          <Label>{t.trialTitle}</Label>
+          <Body muted>{t.trialSub}</Body>
+          <Input
+            label={t.seatLabel}
+            value={seat}
+            onChangeText={(v) => {
+              setSeat(v.replace(/[^0-9]/g, '').slice(0, 3));
+              setError(null);
+            }}
+            placeholder={t.seatPlaceholder}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            maxLength={3}
+          />
+          {/* 이 단계의 오류는 번호 입장에서만 난다. 바닥 버튼에 가리지 않게 번호 칸 바로 아래에 둔다 */}
+          {error ? <Text accessibilityRole="alert" style={[T.small, { color: C.redText }]}>{error}</Text> : null}
+          <Button
+            title={t.trialEnter}
+            kind="secondary"
+            onPress={() => void submitSeat()}
+            busy={busy}
+            disabled={!seatOk || !allAgreed}
+            disabledReason={seatReason}
+          />
+        </View>
       </>
     );
     footer = <Button title={t.next} onPress={submitEmail} disabled={!typed || badEmail || !!reason} disabledReason={reason} />;
@@ -195,7 +232,7 @@ export default function Auth() {
   return (
     <Screen footer={footer} header={step === 'email' ? undefined : <Header title={t.header} onLeft={backToEmail} />}>
       {body}
-      {error ? <Text accessibilityRole="alert" style={[T.small, { color: C.redText }]}>{error}</Text> : null}
+      {error && step !== 'email' ? <Text accessibilityRole="alert" style={[T.small, { color: C.redText }]}>{error}</Text> : null}
     </Screen>
   );
 }

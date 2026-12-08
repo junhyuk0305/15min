@@ -64,6 +64,8 @@ export default function Settings() {
   const [error, setError] = useState<string | null>(null);
   const [askLogout, setAskLogout] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
+  // 체험 입장(2026-12-08). 번호 계정(익명 로그인)은 로그아웃하면 다시 들어올 수 없다. 이메일이 없어 로그인 정보 줄은 숨는다
+  const [trial, setTrial] = useState(false);
   const taps = useRef(0);
 
   // 로그인 정보는 기기에 저장된 세션에서 읽는다. 못 읽으면 줄을 숨긴다
@@ -71,7 +73,9 @@ export default function Settings() {
     let alive = true;
     api.getSession().then(
       (s) => {
-        if (alive) setEmail(s?.user.email ?? null);
+        if (!alive) return;
+        setEmail(s?.user.email ?? null);
+        setTrial(s?.user.is_anonymous === true);
       },
       () => undefined,
     );
@@ -185,7 +189,7 @@ export default function Settings() {
         visible={askLogout}
         onClose={() => setAskLogout(false)}
         title={t.logoutTitle}
-        body={t.logoutBody}
+        body={trial ? t.logoutBodyTrial : t.logoutBody}
         primary={t.logoutConfirm}
         onPrimary={() => {
           setAskLogout(false);

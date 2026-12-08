@@ -324,6 +324,27 @@ export function createApi(opts: ApiOptions) {
       return this.signInWithPassword(email, password);
     },
 
+    /**
+     * 체험 입장(2026-12-08). 익명 로그인 뒤 번호(1~100)를 잡는다. meta는 가입 트리거가 읽는 동의 3개다.
+     * 번호를 못 잡으면(남이 가짐 seat_taken, 연결 실패 등) 이 기기 세션을 지운다. 번호 없는 로그인이 남으면 안 된다
+     */
+    async enterTrial(seat: number, meta: SignupMeta): Promise<Session> {
+      const { data } = await authCall(() => sb().auth.signInAnonymously({ options: { data: meta } }));
+      if (!data.session) throw new ApiError('auth', 'no_session');
+      try {
+        await rpc('claim_trial_seat', { p_seat: seat });
+      } catch (e) {
+        await sb().auth.signOut({ scope: 'local' });
+        throw e;
+      }
+      return data.session;
+    },
+
+    /** 체험 입장(2026-12-08). 내 번호를 놓아 다른 사람이 쓰게 한다. 번호가 없으면 아무 일도 없다 */
+    async releaseTrialSeat(): Promise<void> {
+      await rpc('release_trial_seat');
+    },
+
     /** 이 기기의 세션만 지운다. 서버 요청이 실패해도 로컬 세션은 지워지고, 그 실패를 ApiError로 던진다 */
     async signOut(): Promise<void> {
       const { error } = await sb().auth.signOut({ scope: 'local' });

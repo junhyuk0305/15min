@@ -463,6 +463,8 @@ export const copy = {
     email: '로그인 정보',
     logoutTitle: '로그아웃하시겠습니까?',
     logoutBody: '다시 로그인하면 목표와 기록을 그대로 볼 수 있습니다.',
+    // 체험 입장(2026-12-08). 번호 계정은 다시 들어올 수 없다
+    logoutBodyTrial: '로그아웃하면 다른 사람이 이 번호를 쓸 수 있습니다. 지금까지의 목표와 기록은 다시 볼 수 없습니다.',
     logoutConfirm: '로그아웃하기',
   },
 
@@ -502,6 +504,8 @@ export const copy = {
       invalid_credentials: '이미 가입한 이메일인데 비밀번호가 맞지 않습니다. 다시 입력하십시오.',
       weak_password: '비밀번호가 너무 쉽습니다. 8자 이상으로 다시 정하십시오.',
       unexpected_failure: '가입하지 못했습니다. 동의 항목을 확인하고 다시 시도하십시오.',
+      // 체험 입장(2026-12-08)
+      seat_taken: '이미 사용 중인 번호입니다. 다른 번호를 고르십시오.',
     } as Record<string, string>,
   },
 
@@ -559,6 +563,13 @@ export const copy = {
     password2Label: '비밀번호 다시 입력',
     passwordMismatch: '두 비밀번호가 다릅니다.',
     passwordShort: (n: number) => `${n}자 이상 입력하십시오.`,
+    // 체험 입장(2026-12-08). 이메일 로그인 아래에서 번호 하나로 바로 들어온다
+    trialTitle: '체험 번호로 바로 입장',
+    trialSub: '1부터 100 사이의 번호를 고르십시오. 한 번호는 한 사람만 씁니다.',
+    seatLabel: '번호',
+    seatPlaceholder: '1~100',
+    seatRange: '1부터 100 사이의 숫자를 입력하십시오.',
+    trialEnter: '입장하기',
   },
 
   suspended: {

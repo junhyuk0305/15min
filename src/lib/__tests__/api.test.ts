@@ -231,6 +231,44 @@ test('가입 트리거 거부(GoTrue 500 + P0001)는 network가 아니라 invali
   assert.equal((await kindOf(api.signUpOrIn('a@b.co', 'password1', META))).kind, 'network');
 });
 
+// 체험 입장(2026-12-08)
+test('체험 입장: 익명 로그인에 동의 메타데이터를 보내고 번호를 잡는다', async () => {
+  const { api, calls } = setup([{ status: 200, body: SESSION }, { status: 200, body: 7 }]);
+  const s = await api.enterTrial(7, META);
+  assert.equal(s.user.id, 'u1');
+  assert.match(calls[0].url, /\/auth\/v1\/signup/);
+  const body = JSON.parse(calls[0].body ?? '{}');
+  assert.equal(body.email, undefined);
+  assert.deepEqual(body.data, META);
+  assert.match(calls[1].url, /\/rest\/v1\/rpc\/claim_trial_seat$/);
+  assert.deepEqual(JSON.parse(calls[1].body ?? '{}'), { p_seat: 7 });
+  assert.equal((await api.getSession())?.user.id, 'u1');
+});
+
+test('체험 입장: 남이 가진 번호면 seat_taken이고 이 기기 세션을 지운다', async () => {
+  const { api } = setup([{ status: 200, body: SESSION }, pg('seat_taken')]);
+  assert.deepEqual(await kindOf(api.enterTrial(7, META)), { kind: 'invalid', code: 'seat_taken' });
+  assert.equal(await api.getSession(), null);
+});
+
+test('체험 입장: 번호를 잡다 연결이 끊겨도 세션을 지운다', async () => {
+  const { api } = setup([{ status: 200, body: SESSION }, 'network']);
+  assert.equal((await kindOf(api.enterTrial(7, META))).kind, 'network');
+  assert.equal(await api.getSession(), null);
+});
+
+test('체험 입장: 익명 로그인이 막히면 번호를 잡지 않는다', async () => {
+  const { api, calls } = setup([{ status: 422, body: { code: 422, error_code: 'anonymous_provider_disabled', msg: 'Anonymous sign-ins are disabled' } }]);
+  assert.deepEqual(await kindOf(api.enterTrial(7, META)), { kind: 'invalid', code: 'anonymous_provider_disabled' });
+  assert.equal(calls.length, 1);
+});
+
+test('체험 입장: 번호 놓기는 release_trial_seat를 부른다', async () => {
+  const { api, calls } = setup([{ status: 200, body: null }]);
+  await api.releaseTrialSeat();
+  assert.match(calls[0].url, /\/rest\/v1\/rpc\/release_trial_seat$/);
+});
+
 test('report_ai_text: 함수 이름, 글, 사유를 그대로 보낸다', async () => {
   const { api, calls } = setup([{ status: 200, body: {} }]);
   await api.reportAiText('goal-setup', '코치 답', '틀린 설명');
