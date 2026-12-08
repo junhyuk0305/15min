@@ -4,7 +4,22 @@ import { copy, nagLines } from './copy';
 import type { AppGoal, Message, Profile } from './model';
 import { material, type PlanInput, type Planned } from './plan';
 import type { RouteInput } from './route';
-import { addDays, APP_TIME_ZONE, cycleOf, dayKeyOf, isStudyDay, localParts, settingsFor, type DayRow, type DayStatus, type Goal } from './rules';
+import {
+  achieveDay,
+  addDays,
+  APP_TIME_ZONE,
+  canAchieve,
+  cycleOf,
+  DAY_BOUNDARY_HOUR,
+  dayKeyOf,
+  isStudyDay,
+  localParts,
+  settingsFor,
+  zonedTime,
+  type DayRow,
+  type DayStatus,
+  type Goal,
+} from './rules';
 
 /** store가 서버에서 받아 캐시하는 값 */
 export type Cache = {
@@ -272,6 +287,50 @@ export function planWhenOf(at: number, timeZone: string): string {
 /** 서버 시각으로 만든 계획을 기기 시각으로 바꾼다(계약 1.3). 시계를 옮긴 계정도 알림이 맞는 순간에 울린다 */
 export function onDeviceClock(plan: Planned[], serverOffset: number): Planned[] {
   return plan.map((p) => ({ ...p, at: p.at - serverOffset }));
+}
+
+// 테스트 모드(2026-12-08): test_set_clock은 지금 내 시각보다 1초 안쪽이거나 과거인 시각을 거절한다
+const JUMP_MIN_MS = 1000;
+
+/**
+ * 테스트 모드(2026-12-08): 홈 시계 이동 버튼의 목표 시각. 쓸 수 없으면 null이고 버튼을 숨긴다.
+ * soon은 약속 5분 전, nag는 독촉 시작(유예 끝). 오늘부터 완료, 쿠폰이 아닌 학습일을 차례로 보고 지금 + 1초 뒤인 첫 시각을 고른다.
+ * achieve는 달성일 04:00. 달성 선언을 할 수 있으면 null. 포기 대기 중에는 모두 null이다(14번 버튼이 따로 있다).
+ */
+export function testJumpsOf(
+  goal: Goal,
+  days: readonly Pick<DayRow, 'day' | 'status'>[],
+  now: number,
+  timeZone: string,
+): { soon: number | null; nag: number | null; achieve: number | null } {
+  if (goal.giveupRequestedAt !== null) return { soon: null, nag: null, achieve: null };
+  const statusOf = new Map(days.map((d) => [d.day, d.status]));
+  const today = dayKeyOf(now, timeZone);
+  const later = (at: number) => at > now + JUMP_MIN_MS;
+  const next = (pick: (c: ReturnType<typeof cycleOf>) => number) => {
+    let d = today < goal.firstDay ? goal.firstDay : today;
+    for (let i = 0; i < 14; i++, d = addDays(d, 1)) {
+      const s = settingsFor(goal, d);
+      const st = statusOf.get(d);
+      if (!isStudyDay(d, s.weekdays) || st === 'done' || st === 'coupon' || st === 'rest') continue;
+      const at = pick(cycleOf(d, s.startMinutes, s.targetMinutes, timeZone));
+      if (later(at)) return at;
+    }
+    return null;
+  };
+  const achieve = zonedTime(achieveDay(goal), DAY_BOUNDARY_HOUR * 60, timeZone);
+  return {
+    soon: next((c) => c.start - 5 * 60_000),
+    nag: next((c) => c.graceEnd),
+    achieve: canAchieve(goal, today) || !later(achieve) ? null : achieve,
+  };
+}
+
+/** 테스트 모드(2026-12-08): 기록 달력에서 눌러 완료로 채울 수 있는 날. 서버 test_fill_day 검사와 같다 */
+export function testFillable(goal: Goal | null, status: DayStatus | undefined, day: string, today: string): boolean {
+  if (!goal || day < goal.firstDay || day > today) return false;
+  if (status === 'done' || status === 'coupon' || status === 'rest') return false;
+  return isStudyDay(day, settingsFor(goal, day).weekdays);
 }
 
 // ---------- 화면 상태 (MP 7.4-2) ----------

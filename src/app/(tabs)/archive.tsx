@@ -8,11 +8,13 @@ import { Skeleton } from '@/components/Skeleton';
 import { StatusBanner } from '@/components/StatusBanner';
 import { DAY_SYMBOL, StatusMark } from '@/components/StatusMark';
 import { TextButton } from '@/components/TextButton';
+import { showToast } from '@/components/Toast';
 import { Body, Button, Card, H1, Screen, useNow } from '@/components/ui';
 import { archiveCards, calendarMark, charsByDay, dayId, learnedTotals, monthGrid, shiftMonth, statusByDay, type CalendarMark } from '@/lib/archive';
-import { copy } from '@/lib/copy';
+import { toApiError } from '@/lib/api';
+import { copy, errorText } from '@/lib/copy';
 import { DUR, EASE } from '@/lib/motion';
-import { loadPhaseOf } from '@/lib/selectors';
+import { loadPhaseOf, testFillable } from '@/lib/selectors';
 import { todayKeyOf, useApp } from '@/lib/store';
 import { useAction } from '@/lib/useAction';
 import { useLoadPhase } from '@/lib/useLoadPhase';
@@ -23,6 +25,27 @@ const t = copy.archive;
 const LEGEND: CalendarMark[] = ['done', 'miss', 'coupon', 'rest', 'giveup'];
 const md = (day: string) => [Number(day.slice(5, 7)), Number(day.slice(8, 10))] as const;
 const openDay = (key: string) => router.push(`/archive/${encodeURIComponent(key)}`);
+
+// 테스트 모드(2026-12-08): 기록 달력에서 날짜를 눌러 완료로 채운다(11번). 확인 없이 채우고 토스트로 알린다
+let filling = false;
+function fillDay(day: string) {
+  if (filling) return;
+  filling = true;
+  const [mm, dd] = md(day);
+  useApp
+    .getState()
+    .testFillDay(day)
+    .then(
+      () => showToast(copy.testMode.filled(mm, dd)),
+      (e: unknown) => {
+        const err = toApiError(e);
+        showToast(errorText(err.kind, err.code));
+      },
+    )
+    .finally(() => {
+      filling = false;
+    });
+}
 /** 이만큼 옆으로 쓸면 달을 넘긴다 */
 const SWIPE = 40;
 const SLIDE = 48;
@@ -55,6 +78,8 @@ function Calendar({ today }: { today: string }) {
     for (const d of days) if (d.status === 'done') m.set(d.day, dayId(d.goalId, d.day));
     return m;
   }, [days]);
+  // 테스트 모드(2026-12-08): 채울 수 있는지는 진행 중 목표의 날로만 본다
+  const mineStatus = useMemo(() => new Map(days.filter((d) => d.goalId === goal?.id).map((d) => [d.day, d.status])), [days, goal?.id]);
   const [y, m] = month.split('-').map(Number);
   const reduced = useReducedMotion();
   const x = useSharedValue(0);
@@ -115,14 +140,17 @@ function Calendar({ today }: { today: string }) {
               const mark = calendarMark(d, status.get(d), goal, today);
               const [mm, dd] = md(d);
               const key = mark === 'done' ? doneKey.get(d) : undefined;
+              // 테스트 모드(2026-12-08): 완료 칸은 상세로, 채울 수 있는 칸은 완료로 채운다
+              const fill = !key && testFillable(goal, mineStatus.get(d), d, today);
+              const label = t.cellLabel(mm, dd, t.mark[mark]);
               return (
                 <StatusMark
                   key={d}
                   day={dd}
                   status={mark}
                   today={d === today}
-                  label={t.cellLabel(mm, dd, t.mark[mark])}
-                  onPress={key ? () => openDay(key) : undefined}
+                  label={fill ? copy.testMode.fillCell(label) : label}
+                  onPress={key ? () => openDay(key) : fill ? () => fillDay(d) : undefined}
                 />
               );
             })}

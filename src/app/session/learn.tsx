@@ -83,7 +83,10 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
   // 줄 길게 누르기와 헤더 "⋯" 신고 시트. 떠 있는 동안 시계를 멈춘다(안내 모달, UXP 6.1). 활동은 시계가 생긴 뒤 ref로 잇는다
   const touchRef = useRef<() => void>(() => undefined);
   const onMenuActivity = useCallback(() => touchRef.current(), []);
-  const menu = useLineMenu(onMenuActivity);
+  // 테스트 모드(2026-12-08): "⋯"의 멈춤 보기(13번). 시계는 메뉴 뒤에 생겨 ref로 잇는다
+  const testIdleRef = useRef<() => void>(() => undefined);
+  const onTestIdle = useCallback(() => testIdleRef.current(), []);
+  const menu = useLineMenu(onMenuActivity, onTestIdle);
   // 첫 학습 규칙 모달(갭분석 3.1-4). 떠 있는 동안 시계를 멈추고("안내 중"), 단계 안내도 닫힌 뒤에 시작한다
   const rulesOpen = !useTipSeen(RULES_TIP);
   const bSeen = useTipSeen('phase-b');
@@ -124,10 +127,11 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
   });
   useSessionPresence(() => save(clock.current()));
 
-  const { touch, syncTo, current } = clock;
+  const { touch, syncTo, current, testIdle } = clock;
   useEffect(() => {
     touchRef.current = touch;
-  }, [touch]);
+    testIdleRef.current = testIdle; // 테스트 모드(2026-12-08)
+  }, [touch, testIdle]);
   const leave = useLeave({ enabled: !blocked, open: leaveOpen, setOpen: setLeaveOpen, body: t.leaveBody(leftMinutes(total - clock.secs)), onActivity: touch });
   const request = useCallback(
     async <T,>(job: () => Promise<T>): Promise<Result<T>> => {
@@ -241,7 +245,8 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
       idle={clock.idle}
       // 한도 초과로 멈춘 화면(StopView)에는 X 대신 기존 홈으로 가기 버튼만 둔다
       onClose={blocked ? undefined : leave.ask}
-      onMore={!blocked && menu.latest ? menu.more : undefined}
+      // 테스트 모드(2026-12-08): 멈춤 보기가 있어 신고할 줄이 없어도 "⋯"를 둔다. 원래는 !blocked && menu.latest
+      onMore={!blocked ? menu.more : undefined}
       onSkip={!blocked && !nextPhase && (shown === 'A' || shown === 'B' || shown === 'C') ? skip : undefined}
     />
   );

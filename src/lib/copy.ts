@@ -641,6 +641,26 @@ export const copy = {
       suspended: '반성문',
       no_goal: '목표 없음',
     },
+    // 2, 3, 5번 시계 이동. 확인 시트 제목의 when은 "12/9 21:55"
+    jumpSoon: '약속 5분 전으로 (테스트)',
+    jumpNag: '독촉 시작으로 (테스트)',
+    jumpAchieve: '달성일로 (테스트)',
+    jumpTitle: (when: string) => `시계를 ${when}에 맞추시겠습니까?`,
+    jumpBody: '시계는 되돌릴 수 없습니다. 건너뛴 학습일은 실패가 됩니다.',
+    jumpYes: '시계 옮기기',
+    keep: '그대로 두기',
+    // 11번 기록 달력
+    fillCell: (label: string) => `${label}, 눌러서 완료로 채우기 (테스트)`,
+    filled: (month: number, day: number) => `${month}월 ${day}일을 완료로 채웠습니다.`,
+    // 13번 학습 화면 더보기
+    idle: '멈춤 보기 (테스트)',
+    // 14번 포기 대기
+    endGiveup: '포기 대기 끝내기 (테스트)',
+    endGiveupTitle: '포기를 지금 확정하시겠습니까?',
+    endGiveupBody: '24시간 대기를 건너뜁니다. 이용 정지가 바로 시작됩니다. 시계는 되돌릴 수 없습니다.',
+    endGiveupYes: '포기 확정하기',
+    // 15번 이용 정지
+    endSuspension: '정지 풀기 (테스트)',
   },
 
   notify: {

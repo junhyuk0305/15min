@@ -81,6 +81,11 @@ export function useLearnClock({
     /** 서버가 센 시간으로 맞춘다(서버가 경과 시간으로 잘랐을 때) */
     syncTo: useCallback((secs: number) => put({ ...ref.current, secs: Math.min(secs, total) }), [put, total]),
     current: useCallback(() => ref.current.secs, []),
+    /** 테스트 모드(2026-12-08): 2분 무입력 멈춤을 바로 띄운다(13번). 팝업 버튼으로 풀리는 것은 같다 */
+    testIdle: useCallback(() => {
+      put({ ...ref.current, idle: true });
+      saveRef.current(ref.current.secs);
+    }, [put]),
   };
 }
 

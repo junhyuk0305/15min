@@ -27,8 +27,9 @@ const t = copy.report;
  * onActivity는 학습 시계의 touch처럼 고정된 함수를 넘긴다(UXP 9.3). 돌려주는 함수도 모두 고정이다.
  * tip은 길게 누르기 안내 말풍선(LongPressTip)이 실제로 그려져 있는 동안만 참이다. 학습 시계는 이 동안 멈춘다(UXP 3절 "처음 안내").
  * 말풍선을 그리지 않는 화면(복습 문항)에서 참이 되면 시계가 영영 멈추므로 latest나 seen으로 판단하지 않는다.
+ * 테스트 모드(2026-12-08): testIdle이 있으면 "⋯" 시트에 "멈춤 보기 (테스트)"를 더한다. 시트가 내려간 뒤 부른다.
  */
-export function useLineMenu(onActivity?: () => void) {
+export function useLineMenu(onActivity?: () => void, testIdle?: () => void) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [switching, setSwitching] = useState(false);
   const [latest, setLatest] = useState<LineTarget | null>(null);
@@ -71,6 +72,15 @@ export function useLineMenu(onActivity?: () => void) {
     [show],
   );
   const more = useCallback(() => show({ kind: 'more' }), [show]);
+  // 테스트 모드(2026-12-08): 앞 시트가 내려간 뒤 멈춤 팝업을 띄운다
+  const toIdle = (run: () => void) => {
+    show(null);
+    setSwitching(true);
+    timer.current = setTimeout(() => {
+      setSwitching(false);
+      run();
+    }, DUR.slow);
+  };
 
   const choose = (target: LineTarget, reason: string) => {
     close();
@@ -113,7 +123,15 @@ export function useLineMenu(onActivity?: () => void) {
           { label: t.copy, onPress: () => line && copyText(line.text) },
         ]}
       />
-      <ActionSheet visible={sheet?.kind === 'more'} onClose={close} actions={[{ label: t.menu, onPress: () => latest && toReasons(latest) }]} />
+      <ActionSheet
+        visible={sheet?.kind === 'more'}
+        onClose={close}
+        actions={[
+          ...(latest ? [{ label: t.menu, onPress: () => toReasons(latest) }] : []),
+          // 테스트 모드(2026-12-08)
+          ...(testIdle ? [{ label: copy.testMode.idle, onPress: () => toIdle(testIdle) }] : []),
+        ]}
+      />
       <ActionSheet
         visible={!!reasons}
         onClose={close}

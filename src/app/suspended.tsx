@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { AccountMenu } from '@/components/AccountLinks';
 import { Composer } from '@/components/Composer';
+import { ErrorLine } from '@/components/ErrorLine';
 import { Header } from '@/components/Header';
 import { LearnShell } from '@/components/learn/LearnShell';
 import { Transcript } from '@/components/learn/Transcript';
@@ -15,6 +16,7 @@ import { uuidv4 } from '@/lib/model';
 import { APP_TIME_ZONE, canSend, fmtClock, localParts } from '@/lib/rules';
 import { reflectionWindow } from '@/lib/selectors';
 import { useApp } from '@/lib/store';
+import { useAction } from '@/lib/useAction';
 import { useBlockBack } from '@/lib/useBlockBack';
 import { useReveal } from '@/lib/useReveal';
 import { C, S, T } from '@/lib/theme';
@@ -63,6 +65,8 @@ export default function Suspended() {
   );
   const menu = useLineMenu();
   const { open: openMenu, toReasons } = menu;
+  // 테스트 모드(2026-12-08): 정지 바로 풀기(15번)
+  const endSuspension = useAction();
   const targetOf = useCallback((l: Line) => ({ id: l.id, text: l.text, send: (r: string) => useApp.getState().reportMessage(l.id, r) }), []);
   // Transcript는 memo다. 넘기는 함수를 고정해 다시 그릴 때마다 목록을 다시 그리지 않게 한다(UXP 6.3)
   const onLine = useCallback((l: Line) => openMenu(targetOf(l)), [openMenu, targetOf]);
@@ -154,6 +158,14 @@ export default function Suspended() {
       <H1>{t.title}</H1>
       {profile?.suspendedUntil ? <Body>{t.until(fmtWhen(profile.suspendedUntil, tz))}</Body> : null}
       <Body muted>{t.body}</Body>
+      {/* 테스트 모드(2026-12-08): 정지 바로 풀기(15번). 풀리면 route.ts가 목표 없음 홈으로 보낸다 */}
+      <ErrorLine message={endSuspension.message} />
+      <TextButton
+        title={copy.testMode.endSuspension}
+        busy={endSuspension.busy}
+        onPress={() => void endSuspension.run(useApp.getState().testEndSuspension)}
+        style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+      />
       {open ? (
         <>
           <Text style={[T.h2, { color: C.redText }]}>{t.open}</Text>

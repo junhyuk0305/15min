@@ -6,10 +6,11 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay,
 import { scheduleOnRN } from 'react-native-worklets';
 import { Appear } from '@/components/Appear';
 import { Banner } from '@/components/Banner';
+import { ConfirmSheet } from '@/components/BottomSheet';
 import { Coachmark, type CoachStep } from '@/components/Coachmark';
 import { ErrorLine } from '@/components/ErrorLine';
 import { StatusBanner } from '@/components/StatusBanner';
-import { TestNotifyButtons } from '@/components/TestTools';
+import { TestJumpButtons, TestNotifyButtons } from '@/components/TestTools';
 import { archiveTabTarget, homeRed } from '@/components/TabIcon';
 import { TextButton } from '@/components/TextButton';
 import { Big, Body, Button, Gauge, Label, Screen, useNow } from '@/components/ui';
@@ -225,6 +226,9 @@ export default function Home() {
   const permission = useRuntime((s) => s.permission);
   const exactAlarm = useRuntime((s) => s.exactAlarm);
   const withdraw = useAction();
+  // 테스트 모드(2026-12-08): 포기 대기 바로 끝내기(14번)
+  const endGiveup = useAction();
+  const [askEndGiveup, setAskEndGiveup] = useState(false);
   const goal = state.goal;
   const tz = APP_TIME_ZONE;
   const today = todayKeyOf(now);
@@ -449,6 +453,29 @@ export default function Home() {
         <>
           <ErrorLine message={withdraw.error?.code === 'not_active' ? h.giveupDone : withdraw.message} />
           <Button title={h.withdraw} kind="inverse" busy={withdraw.busy} onPress={() => void withdraw.run(state.withdrawGiveup)} />
+          {/* 테스트 모드(2026-12-08): 포기 대기 바로 끝내기(14번). 끝나면 route.ts가 이용 정지 화면으로 보낸다 */}
+          <ErrorLine message={endGiveup.message} />
+          <TextButton
+            title={copy.testMode.endGiveup}
+            onPress={() => {
+              endGiveup.clear();
+              setAskEndGiveup(true);
+            }}
+          />
+          <ConfirmSheet
+            visible={askEndGiveup}
+            onClose={() => setAskEndGiveup(false)}
+            title={copy.testMode.endGiveupTitle}
+            body={copy.testMode.endGiveupBody}
+            primary={copy.testMode.keep}
+            onPrimary={() => setAskEndGiveup(false)}
+            secondary={copy.testMode.endGiveupYes}
+            onSecondary={() =>
+              void endGiveup.run(state.testEndGiveup).then(() => setAskEndGiveup(false))
+            }
+            danger
+            busy={endGiveup.busy}
+          />
         </>
       );
       break;
@@ -533,6 +560,7 @@ export default function Home() {
         <View style={{ gap: S.xs, marginTop: S.md }}>
           <Label>{copy.testMode.label}</Label>
           <TestNotifyButtons />
+          <TestJumpButtons goal={goal} days={mine} now={now} />
         </View>
       </Screen>
       {blend > 0 ? <Veil key={blend} /> : null}
