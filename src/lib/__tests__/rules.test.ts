@@ -147,19 +147,20 @@ test('첫 도전일은 만든 날 다음 날', () => {
   assert.equal(firstDayFor(seoul(2026, 10, 19, 2), SEOUL), '2026-10-19');
 });
 
-test('목표 입력 범위: 학습 10~30분, 기간 7~90일, 요일 5개 이상, 이유 20자', () => {
+test('목표 입력 범위: 학습 5~30분, 기간 7~90일, 요일 1개 이상, 이유 20자', () => {
   const ok = { periodDays: 14, weekdays: WEEKDAYS, startMinutes: 22 * 60, targetMinutes: 15, reason: mkGoal().reason };
   assert.equal(goalInputError(ok), null);
-  assert.equal(goalInputError({ ...ok, targetMinutes: 9 }), 'invalid');
-  assert.equal(goalInputError({ ...ok, targetMinutes: 10 }), null);
+  assert.equal(goalInputError({ ...ok, targetMinutes: 4 }), 'invalid');
+  assert.equal(goalInputError({ ...ok, targetMinutes: 5 }), null);
   assert.equal(goalInputError({ ...ok, targetMinutes: 30 }), null);
   assert.equal(goalInputError({ ...ok, targetMinutes: 31 }), 'invalid');
   assert.equal(goalInputError({ ...ok, periodDays: 6 }), 'invalid');
   assert.equal(goalInputError({ ...ok, periodDays: 7 }), null);
   assert.equal(goalInputError({ ...ok, periodDays: 90 }), null);
   assert.equal(goalInputError({ ...ok, periodDays: 91 }), 'invalid');
-  assert.equal(goalInputError({ ...ok, weekdays: [1, 2, 3, 4] }), 'invalid');
-  assert.equal(goalInputError({ ...ok, weekdays: [1, 1, 2, 3, 4] }), 'invalid');
+  assert.equal(goalInputError({ ...ok, weekdays: [] }), 'invalid');
+  assert.equal(goalInputError({ ...ok, weekdays: [1] }), null);
+  assert.equal(goalInputError({ ...ok, weekdays: [1, 1] }), 'invalid');
   assert.equal(goalInputError({ ...ok, weekdays: [1, 2, 3, 4, 7] }), 'invalid');
   assert.equal(goalInputError({ ...ok, startMinutes: 1440 }), 'invalid');
   assert.equal(goalInputError({ ...ok, reason: '짧은 이유' }), 'reason_short');
@@ -313,6 +314,9 @@ test('홈 상태: 첫날 전, 쉬는 요일, 시각별 상태, 진행, 완료, �
   assert.equal(homeState(g, undefined, seoul(2026, 10, 20, 22, 16), SEOUL), 'nag');
   assert.equal(homeState(g, { status: 'progress', activeSeconds: 60 }, seoul(2026, 10, 20, 22, 16), SEOUL), 'resume');
   assert.equal(homeState(g, { status: 'done', activeSeconds: 900 }, seoul(2026, 10, 20, 22, 16), SEOUL), 'done');
+  // 테스트 우회로 첫날 전이나 쉬는 요일에 학습했으면 오늘 행을 먼저 본다
+  assert.equal(homeState(g, { status: 'done', activeSeconds: 900 }, seoul(2026, 10, 18, 12), SEOUL), 'done');
+  assert.equal(homeState(g, { status: 'progress', activeSeconds: 60 }, seoul(2026, 10, 24, 22, 5), SEOUL), 'resume');
   assert.equal(homeState(g, { status: 'coupon', activeSeconds: 0 }, seoul(2026, 10, 20, 22, 16), SEOUL), 'coupon');
   assert.equal(homeState({ ...g, giveupRequestedAt: 1 }, undefined, seoul(2026, 10, 20, 22, 16), SEOUL), 'giveup');
 });
@@ -373,15 +377,13 @@ test('학습 중 전송은 글자 수 제한이 없다', () => {
 test('완료: 학습 시간과 회고 3분을 모두 채워야 한다', () => {
   const start = seoul(2026, 10, 20, 22);
   const done = { targetMinutes: 15, sessionStartedAt: start, activeSeconds: 900, retroStartedAt: start + 16 * 60_000, retroSeconds: 180 };
-  const now = start + 20 * 60_000;
   assert.equal(R.RETRO_SECONDS, 180);
-  assert.equal(canCompleteDay(done, now), true);
-  assert.equal(canCompleteDay({ ...done, retroSeconds: 179 }, now), false);
-  assert.equal(canCompleteDay({ ...done, activeSeconds: 899 }, now), false);
-  assert.equal(canCompleteDay({ ...done, retroStartedAt: null }, now), false);
-  // 서버 경과 시간보다 많이 셀 수 없다
-  assert.equal(canCompleteDay(done, start + 16 * 60_000 + 179_000), false);
-  assert.equal(canCompleteDay(done, start + 14 * 60_000), false);
+  assert.equal(canCompleteDay(done), true);
+  assert.equal(canCompleteDay({ ...done, retroSeconds: 179 }), false);
+  assert.equal(canCompleteDay({ ...done, activeSeconds: 899 }), false);
+  assert.equal(canCompleteDay({ ...done, retroStartedAt: null }), false);
+  // 테스트 우회: 건너뛰기로 센 시간을 채우면 서버 경과 시간이 짧아도 된다
+  assert.equal(canCompleteDay({ ...done, retroStartedAt: start + 1000 }), true);
 });
 
 test('오늘의 이유: 20자 이상, 직전과 같으면 거부', () => {

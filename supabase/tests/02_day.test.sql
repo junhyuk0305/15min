@@ -2,7 +2,7 @@
 -- 시각은 내부 함수(app_private.*)에 p_now로 넘긴다. 기준: 2026-03-02(월) 22:00 KST에 목표 생성.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(54);
+select plan(52);
 
 create function pg_temp.kst(p text) returns timestamptz language sql as $$
   select p::timestamp at time zone 'Asia/Seoul'
@@ -55,14 +55,24 @@ $$;
 select is((select first_day from public.goals where id = pg_temp.g()), '2026-03-03'::date, 'first_day = 생성일 하루 키 + 1');
 
 -- start_day 거부
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '첫날 전에 시작해 보려고 이유를 적어 봅니다', pg_temp.kst('2026-03-02 22:30'))$$,
-  'P0001', 'before_first_day', 'first_day 전에는 시작 불가');
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '너무 일찍 시작해 보려고 이유를 적어 봅니다', pg_temp.kst('2026-03-03 21:29'))$$,
-  'P0001', 'too_early', '시작 30분 전보다 이르면 too_early');
 select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '   짧은 이유   ', pg_temp.kst('2026-03-03 21:40'))$$,
   'P0001', 'reason_short', '오늘의 이유 20자 미만(앞뒤 공백 제외)');
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '토요일에 시작해 보려고 이유를 길게 적어 봅니다', pg_temp.kst('2026-03-07 22:00'))$$,
-  'P0001', 'not_study_day', '학습 요일이 아니면 not_study_day');
+
+-- 테스트 우회(2026-11-25): 첫날 전, 약속 시각 전, 쉬는 요일에도 시작하고 경과 시간 없이 완료한다. 다른 사용자로 본다
+select pg_temp.new_user('00000000-0000-4000-8000-0000000000d9', 'day9@test.local');
+select pg_temp.mk_goal('00000000-0000-4000-8000-0000000000d9', pg_temp.kst('2026-03-02 22:00'), '{1,2,3,4,5}');
+create function pg_temp.g9() returns uuid language sql as $$
+  select id from public.goals where user_id = '00000000-0000-4000-8000-0000000000d9' and status = 'active'
+$$;
+select is((app_private.start_day('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '첫날 전에 바로 시작해 보려고 이유를 적어 봅니다', pg_temp.kst('2026-03-02 22:30'))).day,
+  '2026-03-02'::date, '첫날 전에도 시작');
+select app_private.save_progress('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '2026-03-02', 600, 'C', pg_temp.kst('2026-03-02 22:30:05'));
+select app_private.start_retro('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '2026-03-02', pg_temp.kst('2026-03-02 22:30:06'));
+select app_private.save_retro_progress('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '2026-03-02', 180, pg_temp.kst('2026-03-02 22:30:07'));
+select is((app_private.complete_day('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '2026-03-02', pg_temp.kst('2026-03-02 22:30:08')) -> 'day' ->> 'status'),
+  'done', '건너뛰기로 센 시간만 채우면 경과 시간 없이 완료');
+select is((app_private.start_day('00000000-0000-4000-8000-0000000000d9', pg_temp.g9(), '토요일 이른 시각에 시작해 보려고 이유를 적습니다', pg_temp.kst('2026-03-07 09:00'))).status,
+  'progress', '쉬는 요일, 약속 시각 전에도 시작');
 
 -- 시작과 멱등
 insert into t select 's1', to_jsonb(app_private.start_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '오늘은 메뉴 묻는 표현을 꼭 익히고 싶습니다', pg_temp.kst('2026-03-03 21:40')));
@@ -71,9 +81,9 @@ select is((select v from t where k = 's2'), (select v from t where k = 's1'), 's
 select is((pg_temp.d('2026-03-03')).session_started_at, pg_temp.kst('2026-03-03 21:40'), 'session_started_at은 첫 호출 서버 시각');
 select is((pg_temp.d('2026-03-03')).status, 'progress', '시작하면 progress');
 
--- 진행 저장: 서버 경과 시간과 목표 분을 넘지 않고 줄지 않는다
-select is((app_private.save_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 9999, 'B', pg_temp.kst('2026-03-03 21:45'))).active_seconds,
-  300, '클라이언트가 9999초를 보내도 서버 경과 300초까지만');
+-- 진행 저장: 목표 분을 넘지 않고 줄지 않는다. 서버 경과 시간으로 자르지 않는다(테스트 우회)
+select is((app_private.save_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 300, 'B', pg_temp.kst('2026-03-03 21:41'))).active_seconds,
+  300, '서버 경과 1분이어도 보낸 300초를 받는다');
 select is((app_private.save_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 100, 'A', pg_temp.kst('2026-03-03 21:46'))).active_seconds,
   300, '작은 값을 보내도 줄지 않는다');
 select is((pg_temp.d('2026-03-03')).phase, 'B', '단계는 앞으로만 간다');
@@ -84,8 +94,8 @@ select throws_ok($$select app_private.start_retro('00000000-0000-4000-8000-00000
 select throws_ok($$select app_private.complete_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:46'))$$,
   'P0001', 'not_enough_time', '학습 분 미달이면 완료 거부');
 
-select is((app_private.save_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 600, 'C', pg_temp.kst('2026-03-03 21:51'))).active_seconds,
-  600, '목표 분(600초)까지 채움');
+select is((app_private.save_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 9999, 'C', pg_temp.kst('2026-03-03 21:51'))).active_seconds,
+  600, '9999초를 보내도 목표 분(600초)까지만');
 select throws_ok($$select app_private.complete_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:51'))$$,
   'P0001', 'not_enough_time', '회고를 안 하면 완료 거부');
 
@@ -93,15 +103,12 @@ select throws_ok($$select app_private.complete_day('00000000-0000-4000-8000-0000
 insert into t select 'r1', to_jsonb(app_private.start_retro('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:51')));
 select is((app_private.start_retro('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:52'))).retro_started_at,
   pg_temp.kst('2026-03-03 21:51'), 'retro_started_at은 한 번만 정한다');
-select is((app_private.save_retro_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 180, pg_temp.kst('2026-03-03 21:52'))).retro_seconds,
-  60, '회고 초도 서버 경과 시간까지만');
+select is((app_private.save_retro_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 60, pg_temp.kst('2026-03-03 21:52'))).retro_seconds,
+  60, '회고 초는 보낸 값');
 select throws_ok($$select app_private.complete_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:52'))$$,
   'P0001', 'not_enough_time', '회고 3분 미달이면 완료 거부');
--- 클라이언트가 180초를 보냈어도 서버 시각으로 3분이 안 지났으면 거부
-select is((app_private.save_retro_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 180, pg_temp.kst('2026-03-03 21:54:30'))).retro_seconds,
+select is((app_private.save_retro_progress('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', 999, pg_temp.kst('2026-03-03 21:54:30'))).retro_seconds,
   180, '회고 180초 상한');
-select throws_ok($$select app_private.complete_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:53'))$$,
-  'P0001', 'not_enough_time', '회고 시작 뒤 서버 시각으로 180초가 안 지나면 거부');
 
 -- 완료와 멱등
 insert into t select 'c1', app_private.complete_day('00000000-0000-4000-8000-0000000000d1', pg_temp.g(), '2026-03-03', pg_temp.kst('2026-03-03 21:55'));
@@ -185,8 +192,6 @@ select throws_ok($$select app_private.use_coupon('00000000-0000-4000-8000-000000
 -- 04:00 이전 시작 시각(00:30)은 달력상 다음 날이다
 select pg_temp.new_user('00000000-0000-4000-8000-0000000000d3', 'day3@test.local');
 select pg_temp.mk_goal('00000000-0000-4000-8000-0000000000d3', pg_temp.kst('2026-03-02 22:00'), '{0,1,2,3,4,5,6}', 30);
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000d3', (select id from public.goals where user_id = '00000000-0000-4000-8000-0000000000d3'), '자정 넘어 하는 학습의 이유를 길게 적습니다', pg_temp.kst('2026-03-03 23:59'))$$,
-  'P0001', 'too_early', '00:30 시작이면 3/3 하루의 사전 시각은 3/4 00:00');
 select is((app_private.start_day('00000000-0000-4000-8000-0000000000d3', (select id from public.goals where user_id = '00000000-0000-4000-8000-0000000000d3'), '자정 넘어 하는 학습의 이유를 길게 적습니다', pg_temp.kst('2026-03-04 00:05'))).day,
   '2026-03-03'::date, '3/4 00:05 시작은 3/3 하루로 센다');
 

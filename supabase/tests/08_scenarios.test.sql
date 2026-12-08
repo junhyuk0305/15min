@@ -65,9 +65,10 @@ select is((pg_temp.ga()).first_day, '2026-03-02'::date, 'S1 첫 학습일은 다
 -- S2: 월요일 12:00, 사전 알림(21:30) 전. 앱 실행(settle_me) 뒤에도 하루 행이 없다
 select app_private.settle_user('00000000-0000-4000-8000-000000000801', pg_temp.kst('2026-03-02 12:00'));
 select is((select count(*) from public.days where user_id = '00000000-0000-4000-8000-000000000801'), 0::bigint, 'S2 days 없음');
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id,
-    '사전 알림 전에 미리 시작해 보려고 적어 봅니다', pg_temp.kst('2026-03-02 21:29'))$$,
-  'P0001', 'too_early', 'S2 시작 30분 전보다 이르면 시작 불가');
+-- 테스트 우회(2026-11-25): 약속 시각 전에도 시작한다. S3은 이 행을 이어서 완료한다
+select is((app_private.start_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id,
+    '사전 알림 전에 미리 시작해 보려고 적어 봅니다', pg_temp.kst('2026-03-02 21:29'))).status,
+  'progress', 'S2 약속 시각 전에도 시작');
 
 -- S3: 월요일 22:00 정각 시작, 끝까지 완료
 select is((pg_temp.do_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id, pg_temp.kst('2026-03-02 22:00')) -> 'day' ->> 'status'),
@@ -131,10 +132,10 @@ select is((pg_temp.ga()).coupon_progress_days, 3, 'S17 연속 3(쿠폰 진행 3)
 select pg_temp.do_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id, pg_temp.kst('2026-03-05 22:00'));
 select pg_temp.do_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id, pg_temp.kst('2026-03-06 22:00'));
 
--- S10: 토, 일은 쉬는 요일. 시작할 수 없고, 판정은 rest, 연속은 유지
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id,
-    '쉬는 요일에도 해 보려고 이유를 적어 봅니다', pg_temp.kst('2026-03-07 22:00'))$$,
-  'P0001', 'not_study_day', 'S10 쉬는 요일에는 시작 불가');
+-- S10: 토, 일은 쉬는 요일. 테스트 우회로 시작은 되지만 끝내지 않으면 판정은 rest, 연속은 유지
+select is((app_private.start_day('00000000-0000-4000-8000-000000000801', (pg_temp.ga()).id,
+    '쉬는 요일에도 해 보려고 이유를 적어 봅니다', pg_temp.kst('2026-03-07 22:00'))).status,
+  'progress', 'S10 쉬는 요일에도 시작');
 select app_private.settle_user('00000000-0000-4000-8000-000000000801', pg_temp.kst('2026-03-09 12:00'));
 select is(array[(pg_temp.da('2026-03-07')).status, (pg_temp.da('2026-03-08')).status], array['rest', 'rest'], 'S10 토, 일 rest');
 select is((pg_temp.ga()).coupon_progress_days, 5, 'S10 쉬는 요일 뒤에도 연속 유지(쿠폰 진행 5)');

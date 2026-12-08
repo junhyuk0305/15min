@@ -81,8 +81,8 @@ test('기본 약속: 기간 14일, 월~금, 22:00, 15분. 지난 목표가 있�
 test('요일과 시각 위젯 도우미', () => {
   assert.deepEqual(toggleWeekday([1, 2, 3], 0), [0, 1, 2, 3]);
   assert.deepEqual(toggleWeekday([1, 2, 3], 2), [1, 3]);
-  assert.equal(weekdaysShort([1, 2, 3]), 2);
-  assert.equal(weekdaysShort([1, 2, 3, 4, 5]), 0);
+  assert.equal(weekdaysShort([]), 1);
+  assert.equal(weekdaysShort([1]), 0);
   assert.equal(wrapDay(-1), 1439);
   assert.equal(wrapDay(1440 + 5), 5);
   assert.equal(setMinute(22 * 60 + 7, 30), 22 * 60 + 30);

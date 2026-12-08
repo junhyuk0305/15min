@@ -450,6 +450,10 @@ export default function Home() {
       );
       break;
   }
+  // 테스트 우회(2026-11-25). 시작 버튼이 없는 상태에서도 바로 시작한다. 서버도 이 날들의 시작을 막지 않는다
+  if (!primary && !startBlocked && (st === 'before_first' || st === 'rest' || st === 'waiting')) {
+    primary = <Button title={h.startNow} kind="secondary" onPress={start} />;
+  }
 
   const ink = red ? C.redInk : C.ink;
   const sub = red ? C.redInk : C.sub;

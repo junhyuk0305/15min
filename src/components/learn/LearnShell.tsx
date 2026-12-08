@@ -106,6 +106,7 @@ export function ClockHeader({
   idle,
   onClose,
   onMore,
+  onSkip,
 }: {
   label: string;
   /** 그 단계의 남은 초. 회고처럼 단계가 하나면 생략 */
@@ -121,6 +122,8 @@ export function ClockHeader({
   idle?: boolean;
   onClose?: () => void;
   onMore?: () => void;
+  /** 테스트 우회(2026-11-25). 지금 단계의 남은 시간을 채운 것으로 친다 */
+  onSkip?: () => void;
 }) {
   const { p } = useSurface();
   const where = phaseLeft !== undefined ? copy.learn.phaseLeft(label, fmtLeft(phaseLeft)) : label;
@@ -140,6 +143,16 @@ export function ClockHeader({
         ) : null}
         <Text style={[T.label, { flex: 1, color: p.sub }]}>{where}</Text>
         {paused ? <PausedLabel color={idle ? p.redText : p.sub} /> : null}
+        {onSkip ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSkip}
+            hitSlop={8}
+            style={({ pressed }) => ({ paddingHorizontal: S.xs, opacity: pressed ? 0.5 : 1 })}
+          >
+            <Text style={[T.label, { color: p.ink, textDecorationLine: 'underline' }]}>{copy.learn.skip}</Text>
+          </Pressable>
+        ) : null}
         {onMore ? (
           <View style={{ marginRight: -10 }}>
             <HeaderMore onPress={onMore} />

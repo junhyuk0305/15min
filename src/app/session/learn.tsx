@@ -178,6 +178,14 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
   const skipOverlay = useCallback(() => {
     if (nextPhase) advance(nextPhase);
   }, [nextPhase, advance]);
+  // 테스트 우회(2026-11-25). 시계를 지금 단계 끝으로 옮기고 저장한다. 경계에 닿았으니 위 전환이 다음 단계로 넘긴다
+  const skip = useCallback(() => {
+    if (shown !== 'A' && shown !== 'B' && shown !== 'C') return;
+    const end = phaseEnd(shown, targetMinutes);
+    syncTo(end);
+    save(end);
+    touch();
+  }, [shown, targetMinutes, syncTo, save, touch]);
   const startRules = useCallback(() => {
     markSeen(RULES_TIP);
     touch();
@@ -234,6 +242,7 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
       // 한도 초과로 멈춘 화면(StopView)에는 X 대신 기존 홈으로 가기 버튼만 둔다
       onClose={blocked ? undefined : leave.ask}
       onMore={!blocked && menu.latest ? menu.more : undefined}
+      onSkip={!blocked && !nextPhase && (shown === 'A' || shown === 'B' || shown === 'C') ? skip : undefined}
     />
   );
   const banner = offline ? (

@@ -250,6 +250,12 @@ function RetroBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
     composer
   );
 
+  // 테스트 우회(2026-11-25). 회고 3분을 채운 것으로 치고 완료하기를 띄운다
+  const skip = () => {
+    syncTo(RETRO_SECONDS);
+    save(RETRO_SECONDS);
+    touch();
+  };
   const header = (
     <ClockHeader
       label={t.phase.retro}
@@ -261,6 +267,7 @@ function RetroBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
       idle={clock.idle}
       onClose={done || blocked ? undefined : leave.ask}
       onMore={!blocked && menu.latest ? menu.more : undefined}
+      onSkip={!filled && !blocked && rec.retroStartedAt != null ? skip : undefined}
     />
   );
   if (blocked) return <StopView theme="white" header={header} title={t.limitTitle} body={t.limitBody} />;

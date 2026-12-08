@@ -33,9 +33,9 @@ select pg_temp.new_user('00000000-0000-4000-8000-0000000000a9', 'goal@test.local
 select throws_ok($$select pg_temp.mk(p_reason => '   열아홉 글자짜리 이유를 적었습니다.   ')$$, 'P0001', 'reason_short', '이유 20자 미만(앞뒤 공백 제외)');
 select throws_ok($$select pg_temp.mk(p_period => 6)$$, 'P0001', 'invalid', '기간 7일 미만 거부');
 select throws_ok($$select pg_temp.mk(p_period => 91)$$, 'P0001', 'invalid', '기간 90일 초과 거부');
-select throws_ok($$select pg_temp.mk(p_target => 9)$$, 'P0001', 'invalid', '학습 10분 미만 거부');
+select throws_ok($$select pg_temp.mk(p_target => 4)$$, 'P0001', 'invalid', '학습 5분 미만 거부');
 select throws_ok($$select pg_temp.mk(p_target => 31)$$, 'P0001', 'invalid', '학습 30분 초과 거부');
-select throws_ok($$select pg_temp.mk(p_weekdays => '{1,1,2,3,4}')$$, 'P0001', 'invalid', '서로 다른 요일 5개 미만 거부');
+select throws_ok($$select pg_temp.mk(p_weekdays => '{}')$$, 'P0001', 'invalid', '요일이 비면 거부');
 select throws_ok($$select pg_temp.mk(p_weekdays => '{1,2,3,4,7}')$$, 'P0001', 'invalid', '요일 0~6 밖 거부');
 select throws_ok($$select pg_temp.mk(p_start => 1440)$$, 'P0001', 'invalid', '시작 시각 범위 밖 거부');
 select throws_ok($$select pg_temp.mk(p_situation => '{"place":"카페"}')$$, 'P0001', 'invalid', '상황 항목 누락 거부');
@@ -54,8 +54,8 @@ select throws_ok($$select pg_temp.mk(p_reason => '다른 이유로 두 번째 �
 -- 일정 변경 예약: 내일부터
 select is((app_private.change_schedule('00000000-0000-4000-8000-0000000000a9', (select (v ->> 'id')::uuid from t), 1200, 15, '{0,1,2,3,4,5,6}', pg_temp.kst('2026-03-03 12:00'))).pending_change ->> 'from_day',
   '2026-03-04', '일정 변경은 다음 날부터');
-select throws_ok($$select app_private.start_day('00000000-0000-4000-8000-0000000000a9', (select (v ->> 'id')::uuid from t), '오늘은 옛 일정으로 22시에 시작해야 합니다', pg_temp.kst('2026-03-03 20:00'))$$,
-  'P0001', 'too_early', '오늘은 옛 시작 시각(22:00) 적용');
+select is((select s.start_minutes from public.goals g, app_private.settings_for(g, '2026-03-03') s where g.id = (select (v ->> 'id')::uuid from t)),
+  1320, '오늘은 옛 시작 시각(22:00) 적용');
 select app_private.settle_all(pg_temp.kst('2026-03-04 05:00'));
 select is((select array[start_minutes, target_minutes] from public.goals where id = (select (v ->> 'id')::uuid from t)), array[1200, 15], '다음 날 판정 때 적용');
 select is((select pending_change from public.goals where id = (select (v ->> 'id')::uuid from t)), null, '예약 비움');
@@ -93,7 +93,7 @@ insert into p select 's2', to_jsonb(public.start_day('00000000-0000-4000-8000-00
 select is((select v from p where k = 's2'), (select v from p where k = 's1'), '공개 start_day 두 번 = 한 번');
 select is((select v ->> 'day' from p where k = 's1')::date, ((now() at time zone 'Asia/Seoul') - interval '4 hours')::date, '하루 키는 서버 시각으로 정한다');
 select throws_ok($$select public.complete_day('00000000-0000-4000-8000-0000000000ab', (select (v ->> 'day')::date from p where k = 's1'))$$,
-  'P0001', 'not_enough_time', '방금 시작했으면 완료 거부(서버 경과 시간)');
+  'P0001', 'not_enough_time', '방금 시작했으면 완료 거부(센 시간 0)');
 insert into p select 'u1', public.use_coupon('00000000-0000-4000-8000-0000000000ab');
 insert into p select 'u2', public.use_coupon('00000000-0000-4000-8000-0000000000ab');
 select is((select v from p where k = 'u2'), (select v from p where k = 'u1'), '공개 use_coupon 두 번 = 한 번');

@@ -11,12 +11,12 @@ export const PRE_REMIND_MIN = 30; // 사전 알림: 시작 30분 전
 export const NAG_COUNT = 60; // 독촉 60회
 export const NAG_INTERVAL_MS = 60_000; // 1분 간격
 
-export const TARGET_MIN = 10; // 하루 학습 분
+export const TARGET_MIN = 5; // 하루 학습 분. 테스트용으로 10에서 낮췄다(2026-11-25)
 export const TARGET_MAX = 30;
 export const PERIOD_MIN = 7; // 목표 기간(일)
 export const PERIOD_MAX = 90;
 export const PERIOD_DEFAULT = 14;
-export const MIN_WEEKDAYS = 5; // 학습 요일 주 5일 이상. 요일은 0=일 ~ 6=토
+export const MIN_WEEKDAYS = 1; // 학습 요일 주 1일 이상. 테스트용으로 5에서 낮췄다(2026-11-25). 요일은 0=일 ~ 6=토
 export const MIN_NOTE_CHARS = 20; // 처음 이유, 오늘의 이유
 export const MIN_AGE = 18; // 가입 연령. Gemini API 추가 약관(18세 미만 서비스 금지)
 
@@ -430,12 +430,13 @@ export function homeState(
   if (!goal) return 'none';
   if (goal.giveupRequestedAt !== null) return 'giveup';
   const day = dayKeyOf(now, timeZone);
-  if (day < goal.firstDay) return 'before_first';
+  // 오늘 행을 첫날 전, 쉬는 요일보다 먼저 본다. 테스트 우회로 그런 날에도 학습할 수 있다
   if (today?.status === 'done') return 'done';
   if (today?.status === 'coupon') return 'coupon';
+  if (today?.status === 'progress' && today.activeSeconds > 0) return 'resume';
+  if (day < goal.firstDay) return 'before_first';
   const s = settingsFor(goal, day);
   if (!isStudyDay(day, s.weekdays)) return 'rest';
-  if (today?.status === 'progress' && today.activeSeconds > 0) return 'resume';
   const c = cycleOf(day, s.startMinutes, s.targetMinutes, timeZone);
   if (now < c.pre) return 'waiting';
   if (now < c.start) return 'soon';
@@ -497,15 +498,12 @@ export function canSend(text: string): boolean {
   return text.trim().length > 0;
 }
 
-/** complete_day 검사와 같다. 센 시간은 서버 경과 시간을 넘을 수 없다. */
+/** complete_day 검사와 같다. 테스트 우회로 서버 경과 시간은 보지 않는다(2026-11-25). */
 export function canCompleteDay(
   d: Pick<DayRow, 'targetMinutes' | 'sessionStartedAt' | 'activeSeconds' | 'retroStartedAt' | 'retroSeconds'>,
-  now: number,
 ): boolean {
   if (d.sessionStartedAt === null || d.retroStartedAt === null) return false;
-  const target = d.targetMinutes * 60;
-  if (d.activeSeconds < target || now - d.sessionStartedAt < target * 1000) return false;
-  return d.retroSeconds >= RETRO_SECONDS && now - d.retroStartedAt >= RETRO_SECONDS * 1000;
+  return d.activeSeconds >= d.targetMinutes * 60 && d.retroSeconds >= RETRO_SECONDS;
 }
 
 // ---------- 복습 문항 (결정안 5, 11, 13) ----------

@@ -8,9 +8,8 @@ import { PrimaryFooter } from '@/components/PrimaryFooter';
 import { SurfaceProvider } from '@/components/surface';
 import { Body, Button, Label } from '@/components/ui';
 import { copy } from '@/lib/copy';
-import { requestPermission, setupNotifications } from '@/lib/notify';
+import { getExactAlarm, openExactAlarmSettings, requestPermission, setupNotifications } from '@/lib/notify';
 import { reportError } from '@/lib/report';
-import { MIN_WEEKDAYS } from '@/lib/rules';
 import { useRuntime } from '@/lib/runtime';
 import { DUR, EASE } from '@/lib/motion';
 import { useApp } from '@/lib/store';
@@ -22,10 +21,12 @@ import { useReducedMotion } from '@/lib/useReducedMotion';
 const o = copy.onboarding;
 const PAGES = 4;
 
-// 후킹 숫자는 실제 규칙으로 센다: 주 5일(MIN_WEEKDAYS) x 52주 x 하루 15분. 매일 한다고 부풀리지 않는다.
+// 후킹 숫자: 주 5일 x 52주 x 하루 15분. 매일 한다고 부풀리지 않는다.
+// 최소 요일(MIN_WEEKDAYS)은 테스트용으로 1이 되었다(2026-11-25). 후킹 숫자는 원래 기준 5일로 둔다
+const HOOK_WEEKDAYS = 5;
 const HOOK_MINUTES = 15;
 const WEEKS_PER_YEAR = 52;
-const perYear = HOOK_MINUTES * MIN_WEEKDAYS * WEEKS_PER_YEAR;
+const perYear = HOOK_MINUTES * HOOK_WEEKDAYS * WEEKS_PER_YEAR;
 const HOOK_ROWS = [1, 3, 5].map((y) => ({ label: o.year(y), value: perYear * y }));
 
 /** 점 하나. 지금 장이면 6에서 18로 늘어난다(갭분석 M16). 줄인 움직임이면 바로 바뀐다 */
@@ -53,7 +54,7 @@ function Dots({ step }: { step: number }) {
 function Hook() {
   return (
     <View style={{ gap: S.sm }}>
-      <Label>{o.hookLabel(MIN_WEEKDAYS, HOOK_MINUTES)}</Label>
+      <Label>{o.hookLabel(HOOK_WEEKDAYS, HOOK_MINUTES)}</Label>
       {HOOK_ROWS.map((r, i) => (
         <View key={r.label} style={{ gap: 2 }}>
           {/* 숫자는 0에서 세어 올라간다(갭분석 M16). 줄마다 150ms 늦게 */}
@@ -108,6 +109,7 @@ export default function Onboarding() {
   const pager = useRef<ScrollView>(null);
   const finishOnboarding = useApp((s) => s.finishOnboarding);
   const setPermission = useRuntime((s) => s.setPermission);
+  const setExactAlarm = useRuntime((s) => s.setExactAlarm);
 
   const go = useCallback(
     (i: number) => {
@@ -138,12 +140,18 @@ export default function Onboarding() {
 
   // 알림을 거부해도 넘어간다. 홈이 붉은 배너와 설정 열기를 띄운다(명세 7절)
   // Android 13+는 채널이 있어야 권한 창이 뜬다. 권한을 묻기 전에 채널부터 만든다
+  // Android 14+는 정확한 알람 권한이 기본으로 꺼져 있다. 알림을 허용했으면 이어서 "알람 및 리마인더" 설정을 연다(기획서 12절)
   const agree = async () => {
     if (busy) return;
     setBusy(true);
     try {
       await setupNotifications();
-      setPermission(await requestPermission());
+      const permission = await requestPermission();
+      setPermission(permission);
+      if (permission === 'granted' && getExactAlarm() === 'denied') {
+        await openExactAlarmSettings();
+        setExactAlarm(getExactAlarm());
+      }
     } catch (e) {
       reportError(e, 'notify');
     }
