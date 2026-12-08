@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>그래고 · 최종 발표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;800&family=Noto+Serif+KR:wght@400;900&display=swap" rel="stylesheet">
+<script src="qrcode.js"></script>
+<script>
+  // 체험 링크. 배포한 뒤 이 한 줄만 바꾸면 1장과 10장의 QR과 주소가 함께 바뀐다
+  const APP_URL = '';
+</script>
+<style>
+  /* 색과 글꼴은 앱 디자인 시스템(src/lib/theme.ts)을 따른다. 간격은 앱 간격 단계 S(4·8·16·24·32·48)만 쓴다 */
+  :root {
+    --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px; --sp-6: 48px;
+    --bg: #F3EFE6; --card: #FBF9F4; --line: #D9D2C4; --ink: #111111; --sub: #6B655B;
+    --on-ink: #FFFFFF; --red: #C8201A; --white: #FFFFFF;
+    --d-bg: #141311; --d-card: #1E1D1A; --d-line: #3A3731; --d-ink: #ECE8DF; --d-sub: #A39C8E;
+    --sans: 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+    --serif: 'Noto Serif KR', 'Batang', serif;
+    --r-sm: 6px; --r-lg: 12px; --r-xl: 14px; --r-sheet: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--d-bg); overflow: hidden; }
+  body { font-family: var(--sans); font-weight: 500; color: var(--ink); -webkit-font-smoothing: antialiased; word-break: keep-all; }
+  #deck { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; background: var(--bg); overflow: hidden; }
+  #hint { position: fixed; right: var(--sp-3); bottom: var(--sp-2); font-size: 12px; color: var(--d-sub); }
+
+  section.slide { display: none; position: absolute; inset: 0; padding: var(--sp-6) var(--sp-6) calc(var(--sp-6) + var(--sp-1)); flex-direction: column; }
+  section.slide.on { display: flex; }
+  .foot { position: absolute; left: var(--sp-6); right: var(--sp-6); bottom: var(--sp-3); display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); }
+
+  .kicker { font-size: 14px; font-weight: 800; letter-spacing: 0.5px; }
+  h2 { font-size: 32px; line-height: 42px; font-weight: 800; letter-spacing: -0.3px; text-wrap: balance; }
+  .head { display: flex; flex-direction: column; gap: var(--sp-2); flex-shrink: 0; }
+  .sub { font-size: 17px; line-height: 26px; }
+  .body { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: var(--sp-5); }
+  .lbl { font-size: 14px; font-weight: 800; letter-spacing: 0.5px; }
+  .src { font-size: 13px; line-height: 19px; color: var(--sub); }
+
+  .band { flex-shrink: 0; margin-top: var(--sp-4); background: var(--ink); color: var(--on-ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }
+  .band .main { font-size: 22px; line-height: 32px; font-weight: 800; white-space: nowrap; }
+  .band-gap { margin-top: var(--sp-4); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl); padding: var(--sp-3) var(--sp-4); }
+  .card .t { font-size: 24px; line-height: 32px; font-weight: 800; }
+  .card .d { font-size: 18px; line-height: 27px; margin-top: var(--sp-2); text-wrap: balance; }
+
+  /* 1장 · 10장 QR */
+  .qr-panel { background: var(--d-bg); color: var(--d-ink); border-radius: var(--r-sheet); padding: var(--sp-4); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); }
+  .qr-box { width: 232px; height: 232px; background: var(--white); border-radius: var(--r-lg); padding: var(--sp-3); display: flex; align-items: center; justify-content: center; }
+  .qr-box svg { width: 100%; height: 100%; display: block; }
+  .qr-box.empty { background: transparent; border: 1.5px dashed var(--d-sub); color: var(--d-sub); font-size: 16px; text-align: center; }
+  .qr-url { font-size: 15px; line-height: 21px; font-weight: 800; word-break: break-all; text-align: center; }
+  .qr-cap { font-size: 15px; line-height: 21px; color: var(--d-sub); text-align: center; }
+
+  /* 1장 */
+  .cover { display: grid; grid-template-columns: 1fr 312px; gap: var(--sp-5); flex: 1; min-height: 0; }
+  .cover-l { display: flex; flex-direction: column; }
+  .brand { font-family: var(--serif); font-weight: 900; font-size: 64px; line-height: 72px; letter-spacing: -1px; margin-top: var(--sp-2); }
+  .tag { font-size: 26px; line-height: 34px; font-weight: 800; letter-spacing: -0.3px; }
+  .cells { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--sp-2); margin-top: var(--sp-4); flex: 1; }
+  .cell { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-3); display: flex; flex-direction: column; justify-content: center; }
+  .cell .v { font-size: 16px; line-height: 24px; margin-top: var(--sp-1); text-wrap: balance; }
+
+  /* 2장 */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); flex: 1; }
+  .stat { display: flex; flex-direction: column; justify-content: center; padding: var(--sp-4); }
+  .stat .num { font-family: var(--serif); font-weight: 900; font-size: 56px; line-height: 64px; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+  .stat .cap { font-size: 20px; line-height: 28px; font-weight: 800; margin-top: var(--sp-2); }
+  .stat .src { margin-top: var(--sp-2); }
+  .aim { margin-top: var(--sp-3); display: flex; align-items: baseline; gap: var(--sp-4); padding: var(--sp-4); }
+  .aim .big { font-size: 26px; line-height: 34px; font-weight: 800; }
+
+  /* 3장 */
+  .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-2); }
+  .flow-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .step { border-radius: var(--r-xl); padding: var(--sp-4) var(--sp-3); border: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; }
+  .step.w { background: var(--white); }
+  .step.dk { background: var(--d-bg); border-color: var(--d-bg); color: var(--d-ink); }
+  .step .no { font-size: 14px; font-weight: 800; letter-spacing: 0.5px; }
+  .step .nm { font-size: 26px; line-height: 34px; font-weight: 800; margin-top: var(--sp-1); }
+  .step .ds { font-size: 18px; line-height: 27px; margin-top: var(--sp-3); }
+  .chips { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
+  .chip { border: 1.5px solid var(--ink); border-radius: 999px; padding: var(--sp-1) var(--sp-3); font-size: 17px; line-height: 26px; }
+
+  /* 4장 */
+  .phones { display: flex; justify-content: center; gap: var(--sp-5); flex: 1; min-height: 0; }
+  .phone { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); }
+  .phone img { height: 420px; aspect-ratio: 9 / 16; border-radius: var(--r-sheet); border: 1.5px solid var(--ink); display: block; object-fit: cover; }
+  .phone .lbl { text-align: center; }
+
+  /* 표 (5장 · 7장) */
+  .tbl { flex: 1; display: flex; }
+  table { width: 100%; height: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 14px; font-weight: 800; letter-spacing: 0.5px; padding: 0 var(--sp-3) var(--sp-2); border-bottom: 1.5px solid var(--ink); }
+  td { font-size: 20px; line-height: 28px; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); vertical-align: middle; }
+  thead tr { height: 1px; }
+  td.k { font-weight: 800; white-space: nowrap; }
+  .grp td { padding-top: var(--sp-3); }
+  .tag-keep, .tag-chg, .tag-del { display: inline-block; font-size: 16px; line-height: 26px; font-weight: 800; padding: 0 var(--sp-2); border-radius: var(--r-sm); }
+  .tag-keep { background: var(--card); border: 1px solid var(--ink); }
+  .tag-chg { background: var(--ink); color: var(--on-ink); }
+  .tag-del { background: var(--red); color: var(--on-ink); }
+
+  /* 6장 */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); flex: 1; }
+  .sys { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4); }
+  .sys .name { font-size: 24px; line-height: 32px; font-weight: 800; }
+  .row .lbl { color: var(--ink); }
+  .row .d { font-size: 18px; line-height: 27px; margin-top: var(--sp-1); }
+  .cost { display: flex; align-items: baseline; gap: var(--sp-2); font-family: var(--serif); font-weight: 900; font-size: 34px; line-height: 42px; font-variant-numeric: tabular-nums; }
+  .cost .from { font-size: 24px; text-decoration: line-through; }
+
+  /* 8장 · 9장 */
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); flex: 1; }
+  .grid4 .card, .grid3 .card { display: flex; flex-direction: column; justify-content: center; padding: var(--sp-4); }
+  .grid4 .card .t, .grid3 .card .t { font-size: 28px; line-height: 36px; }
+  .grid4 .card .d, .grid3 .card .d { font-size: 20px; line-height: 30px; margin-top: var(--sp-3); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: var(--sp-3); flex: 1; }
+  
+  /* 10장 */
+  .try { display: grid; grid-template-columns: 1fr 312px; gap: var(--sp-5); flex: 1; min-height: 0; }
+  .steps { list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+  .steps li { flex: 1; }
+  .steps li { display: flex; gap: var(--sp-3); align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }
+  .steps .n { font-family: var(--serif); font-weight: 900; font-size: 28px; line-height: 32px; flex-shrink: 0; width: var(--sp-5); }
+  .steps .x { font-size: 20px; line-height: 28px; font-weight: 800; }
+  .steps .y { font-size: 16px; line-height: 24px; }
+</style>
+</head>
+<body>
+<div id="deck">
+
+<!-- 1. 첫 장 -->
+<section class="slide on">
+  <div class="cover">
+    <div class="cover-l">
+      <div class="kicker">최종 발표 · 영어 학습 앱</div>
+      <div class="brand">그래고</div>
+      <div class="tag">안 하면 끝까지 연락하는 영어 습관 앱</div>
+      <div class="cells">
+        <div class="cell"><div class="lbl">대상과 문제</div><div class="v">수능 뒤 영어를 놓은 성인 · 단어는 알지만 말이 안 나옴 · 며칠 만에 멈춤</div></div>
+        <div class="cell"><div class="lbl">학습 흐름</div><div class="v">나의 이유 → A 복습 → B 상황 대화 → C 오늘 복습 → 3분 영어 회고</div></div>
+        <div class="cell"><div class="lbl">AI · Gemini</div><div class="v">상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 대화</div></div>
+        <div class="cell"><div class="lbl">백엔드 · Supabase</div><div class="v">학습 시간 서버 확인 · 포기와 정지 판정</div></div>
+        <div class="cell"><div class="lbl">권장 기기</div><div class="v">휴대폰 브라우저 · 노트북 가능</div></div>
+        <div class="cell"><div class="lbl">작동하는 것</div><div class="v">목표 설정 대화 · 하루 학습 · 회고 · 기록 · 포기 · 웹판 알림 제외</div></div>
+      </div>
+    </div>
+    <div class="qr-panel">
+      <div class="qr-box" data-qr></div>
+      <div class="qr-url" data-url></div>
+      <div class="qr-cap">휴대폰 카메라로 접속</div>
+    </div>
+  </div>
+  <div class="band band-gap"><div class="main">이메일 없이 체험 번호 1~100 입력 → 바로 입장</div></div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 2. 대상과 목적 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">대상과 목적</div>
+    <h2>영어를 포기하는 이유는 방법보다 꾸준함입니다</h2>
+    <div class="sub">대상 · 수능 뒤 영어를 놓은 성인 가짜 초보 · 만 18세 이상</div>
+  </div>
+  <div class="body">
+    <div class="stats">
+      <div class="card stat">
+        <div class="num">71.6% → 12.6%</div>
+        <div class="cap">영어 학습이 필요하다는 성인 → 실제 학습자</div>
+        <div class="src">엠브레인 트렌드모니터(2022)</div>
+      </div>
+      <div class="card stat">
+        <div class="num">52% · 36.6%</div>
+        <div class="cap">영어 포기 원인 · 목표 의식과 동기 부재 · 중도 포기</div>
+        <div class="src">스피킹맥스(2023)</div>
+      </div>
+    </div>
+    <div class="card aim">
+      <div class="lbl">학습 목적</div>
+      <div class="big">상황에서 하고 싶은 말이 영어로 바로 떠오르게</div>
+    </div>
+    <div class="band"><div class="main">앱에서 매일 한 학습만 인정</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 3. 학습 흐름 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">학습 흐름</div>
+    <h2>하루 학습은 이유로 시작해 영어 회고로 끝납니다</h2>
+    <div class="sub">목표 설정 다음 날부터 · 비율은 하루 학습 분 기준</div>
+  </div>
+  <div class="body">
+    <div class="flow-wrap">
+    <div class="flow">
+      <div class="step"><div class="no">처음 한 번</div><div class="nm">목표 설정</div><div class="ds">코치와 채팅 · 장소 · 내 역할 · 상대 · 해결할 일</div></div>
+      <div class="step"><div class="no">매일 시작</div><div class="nm">나의 이유</div><div class="ds">시작한 계기 · 해낸 뒤 하고 싶은 일 · 매일 새 문장</div></div>
+      <div class="step w"><div class="no">A · 20%</div><div class="nm">지난 복습</div><div class="ds">지난 표현 회상 · 1·3·7·14 학습일 간격</div></div>
+      <div class="step dk"><div class="no">B · 60%</div><div class="nm">상황 대화</div><div class="ds">역할극 상대와 영어 대화 · 틀리면 코치 교정</div></div>
+      <div class="step w"><div class="no">C · 20%</div><div class="nm">오늘 복습</div><div class="ds">오늘 배운 표현 회상 · 새 상황 질문</div></div>
+      <div class="step"><div class="no">3분</div><div class="nm">영어 회고</div><div class="ds">AI와 영어로 오늘 배운 것과 하루 생각</div></div>
+    </div>
+    <div class="chips">
+      <div class="chip">화면이 켜져 있을 때만 시간 감소</div>
+      <div class="chip">2분 무입력 → 딴짓 팝업</div>
+    </div>
+    </div>
+    <div class="band"><div class="main">약속 시각에 안 오면 1분마다 알림 · 최대 60회</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 4. 시연 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">시연</div>
+    <h2>카페 주문 상황으로 하루 학습을 보여 드립니다</h2>
+  </div>
+  <div class="body">
+    <div class="phones">
+      <div class="phone"><img src="img/03-goal-chat.png" alt="목표 설정 대화 화면"><div class="lbl">목표 설정</div></div>
+      <div class="phone"><img src="img/05-learn-a-review.png" alt="A 복습 화면"><div class="lbl">A 지난 복습</div></div>
+      <div class="phone"><img src="img/04-learn-b-coach.png" alt="B 상황 대화와 코치 화면"><div class="lbl">B 상황 대화 · 코치</div></div>
+      <div class="phone"><img src="img/06-retro.png" alt="3분 영어 회고 화면"><div class="lbl">3분 영어 회고</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 5. 교수·학습 설계 연결 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">교수·학습 설계</div>
+    <h2>기능마다 학습 원리 하나를 맡깁니다</h2>
+  </div>
+  <div class="body">
+    <div class="tbl"><table>
+      <thead><tr><th>기능</th><th>학습 원리</th><th>화면에서 하는 일</th></tr></thead>
+      <tbody>
+        <tr><td class="k">상황·역할 고정</td><td>과업 중심 학습</td><td>같은 카페 안에서 주문 → 옵션 → 품절 대안 → 주문 변경</td></tr>
+        <tr><td class="k">교정 뒤 새 질문</td><td>도움 후 적용</td><td>같은 질문 반복 없음 · 배운 표현으로 새 문장 작성</td></tr>
+        <tr><td class="k">코치 모달</td><td>학습량 제한</td><td>표현 1개 · 단어 최대 2개</td></tr>
+        <tr><td class="k">A·C 복습</td><td>인출 연습 · 간격 반복</td><td>정답을 가린 채 먼저 답하기 · 1·3·7·14 학습일</td></tr>
+        <tr><td class="k">3분 영어 회고</td><td>자기 점검</td><td>오늘 배운 것을 영어로 다시 말하기</td></tr>
+      </tbody>
+    </table></div>
+    <div class="band"><div class="main">짧아도 뜻이 통하는 답은 정답</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 6. AI와 백엔드 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">AI와 백엔드</div>
+    <h2>AI는 대화하고, 서버는 시간과 대가를 판정합니다</h2>
+  </div>
+  <div class="body">
+    <div class="two">
+      <div class="card sys">
+        <div class="name">AI · Google Gemini</div>
+        <div class="row"><div class="lbl">하는 일</div><div class="d">목표 설정 대화 · 상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 · 반성문</div></div>
+        <div class="row"><div class="lbl">고른 이유</div><div class="d">정해진 형식(JSON)으로 답 받기 · Flash 모델 가격</div></div>
+        <div class="row"><div class="lbl">하루 비용 · 30분 학습</div>
+          <div class="cost"><span class="from">약 144원</span><span>→ 약 91원</span></div>
+          <div class="d">판정은 가벼운 모델 · 틀렸을 때만 큰 모델이 교정</div></div>
+      </div>
+      <div class="card sys">
+        <div class="name">백엔드 · Supabase</div>
+        <div class="row"><div class="lbl">하는 일</div><div class="d">학습 시간 서버 확인 · 매시 판정 · 포기 확정과 정지 해제 · 번호 입장</div></div>
+        <div class="row"><div class="lbl">고른 이유</div><div class="d">기기 시계와 앱은 조작 가능 · 벌칙은 서버가 판정 · AI 키는 서버에만 보관</div></div>
+      </div>
+    </div>
+    <div class="src" style="margin-top: var(--sp-2)">비용 · 틀리는 비율 40% 가정 · Gemini API 가격표 2027년 1월 단가(2026-10-27 갱신본) · 자체 측정 190회 호출</div>
+    <div class="band"><div class="main">학습자 화면에는 AI 키와 판정 규칙이 없음</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 7. 8주차 이후 유지·변경·삭제 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">8주차 이후</div>
+    <h2>8주차 이후 체험 장벽을 낮추고 AI 비용을 줄였습니다</h2>
+    <div class="sub">기준 · 8주차 발표 자료(2026-10-28)</div>
+  </div>
+  <div class="body">
+    <div class="tbl"><table>
+      <thead><tr><th>구분</th><th>무엇</th><th>이유</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag-keep">유지</span></td><td>A·B·C와 영어 회고 흐름 · 판정과 교정 두 모델 · 독촉 알림과 포기 대가</td><td>학습 설계의 뼈대</td></tr>
+        <tr><td><span class="tag-chg">변경</span></td><td>웹판 배포 · 설치 없이 휴대폰 브라우저로 접속</td><td>수업 중 바로 체험</td></tr>
+        <tr><td><span class="tag-chg">변경</span></td><td>체험 번호 1~100 입장 추가 · 이메일 로그인 유지</td><td>가입 단계에서 체험자 이탈</td></tr>
+        <tr><td><span class="tag-chg">변경</span></td><td>나의 이유 · 시작한 계기와 해낸 뒤 하고 싶은 일</td><td>목표와 이어진 동기</td></tr>
+        <tr><td><span class="tag-chg">변경</span></td><td>판정용과 교정용 프롬프트 분리</td><td>하루 비용 약 103원 → 약 91원</td></tr>
+        <tr><td><span class="tag-chg">변경</span></td><td>하루 최소 10분 → 5분 · 주 5일 → 1일 (체험판)</td><td>수업 시간 안 체험</td></tr>
+        <tr><td><span class="tag-del">삭제</span></td><td>약속 시각 전 시작 제한 · 단계 시간 채우기 (체험판)</td><td>한 번의 시연에 전체 흐름</td></tr>
+      </tbody>
+    </table></div>
+    <div class="band"><div class="main">학습 흐름은 유지 · 체험 방법과 비용을 바꿈</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 8. 유용성 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">수업과 현장 · 유용성</div>
+    <h2>수업 사이의 빈 날을 앱이 채웁니다</h2>
+  </div>
+  <div class="body">
+    <div class="grid4">
+      <div class="card"><div class="t">수업 밖 매일 학습</div><div class="d">약속 시각 알림 · 안 하면 1분마다 독촉</div></div>
+      <div class="card"><div class="t">학습자별 상황</div><div class="d">목표 대화로 각자 쓸 장면 선택</div></div>
+      <div class="card"><div class="t">학습 기록</div><div class="d">날짜별 대화와 회고 · 다음 수업 발표 재료</div></div>
+      <div class="card"><div class="t">실제 학습 시간</div><div class="d">화면이 켜져 있을 때만 시간 감소</div></div>
+    </div>
+    <div class="band"><div class="main">교사는 상황만 정해 주고 반복은 앱이 맡음</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 9. 한계 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">수업과 현장 · 한계</div>
+    <h2>교실에 바로 쓰기에는 여섯 가지가 걸립니다</h2>
+  </div>
+  <div class="body">
+    <div class="grid3">
+      <div class="card"><div class="t">텍스트만</div><div class="d">발음과 듣기 없음</div></div>
+      <div class="card"><div class="t">교사용 화면 없음</div><div class="d">학생 기록을 모아 보지 못함</div></div>
+      <div class="card"><div class="t">만 18세 이상</div><div class="d">중고등 수업 불가 · Gemini API 약관</div></div>
+      <div class="card"><div class="t">웹판 알림 없음</div><div class="d">독촉은 설치형 앱에서만</div></div>
+      <div class="card"><div class="t">AI 품질</div><div class="d">평가 기준 17개 중 14개 합격 · 교정 뒤 같은 질문 3건</div></div>
+      <div class="card"><div class="t">강제와 벌칙</div><div class="d">학습자 거부감 · 교실용 벌칙 끄기 없음</div></div>
+    </div>
+    <div class="band"><div class="main">다음 단계 · 교사용 기록 화면 · 벌칙 끄기 설정</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 10. 체험 방법 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">체험 방법</div>
+    <h2>휴대폰으로 지금 바로 체험할 수 있습니다</h2>
+  </div>
+  <div class="body">
+    <div class="try">
+      <ol class="steps">
+        <li><span class="n">1</span><div><div class="x">QR 접속</div><div class="y">휴대폰 브라우저 권장 · 노트북 가능</div></div></li>
+        <li><span class="n">2</span><div><div class="x">동의 3개 체크</div></div></li>
+        <li><span class="n">3</span><div><div class="x">체험 번호 1~100 입력 → 입장하기</div><div class="y">이미 쓰는 번호는 입장 불가</div></div></li>
+        <li><span class="n">4</span><div><div class="x">코치와 목표 정하기</div></div></li>
+        <li><span class="n">5</span><div><div class="x">"지금 시작하기 (테스트)"</div><div class="y">단계마다 "건너뛰기"로 회고까지</div></div></li>
+      </ol>
+      <div class="qr-panel">
+        <div class="qr-box" data-qr></div>
+        <div class="qr-url" data-url></div>
+        <div class="qr-cap">휴대폰 카메라로 접속</div>
+      </div>
+    </div>
+    <div class="band band-gap"><div class="main">이메일 없이 번호 하나로 입장</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+</div>
+<div id="hint">← → 넘기기 · F 전체 화면</div>
+
+<script>
+  // QR: 앱 잉크 색으로 직접 그린다
+  function qrSvg(text) {
+    const q = qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    const n = q.getModuleCount();
+    let rects = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) rects += `<rect x="${c}" y="${r}" width="1" height="1"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" fill="#111111">${rects}</svg>`;
+  }
+  document.querySelectorAll('[data-qr]').forEach((el) => {
+    if (APP_URL) el.innerHTML = qrSvg(APP_URL);
+    else { el.classList.add('empty'); el.textContent = '배포 뒤 QR'; }
+  });
+  document.querySelectorAll('[data-url]').forEach((el) => { el.textContent = APP_URL ? APP_URL.replace(/^https?:\/\//, '') : '링크 준비 중'; });
+
+  // 넘기기와 화면 맞춤
+  const slides = [...document.querySelectorAll('section.slide')];
+  slides.forEach((s, i) => { const n = s.querySelector('.snum'); if (n) n.textContent = `${i + 1} / ${slides.length}`; });
+  let cur = 0;
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, j) => s.classList.toggle('on', j === cur));
+    history.replaceState(null, '', '#' + (cur + 1));
+  }
+  function fit() {
+    const k = Math.min(innerWidth / 1280, innerHeight / 720);
+    const x = (innerWidth - 1280 * k) / 2, y = (innerHeight - 720 * k) / 2;
+    document.getElementById('deck').style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+  }
+  addEventListener('resize', fit);
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) show(cur + 1);
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) show(cur - 1);
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.getElementById('deck').addEventListener('click', (e) => show(e.clientX > innerWidth / 2 ? cur + 1 : cur - 1));
+  fit();
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
