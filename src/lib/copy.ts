@@ -189,7 +189,7 @@ export const copy = {
     weekHint: '학습한 날과 못 한 날이 여기 표시됩니다.',
     // 첫 학습 전 홈의 하루 순서 미리보기
     firstPlan: '첫 학습 순서',
-    firstPlanReason: '오늘의 이유 쓰기',
+    firstPlanReason: '나의 이유 쓰기',
     // 첫 홈 코치마크 3개(갭분석 3.1-3). 알림은 시작 시각부터 학습 분만큼 지난 뒤 1분마다 간다(plan.ts)
     tourStart: (m: number) => `이 시각이 약속 시각입니다. ${m}분 안에 시작하지 않으면 1분마다 알림이 갑니다.`,
     tourCoupon: '쿠폰은 학습하는 날 홈에서 씁니다. 쓴 날은 알림이 멈추고 실패로 세지 않습니다. 연속은 0일이 됩니다.',
@@ -197,12 +197,12 @@ export const copy = {
   },
 
   session: {
-    reasonTitle: '오늘은 왜 하십니까?',
+    reasonTitle: '이걸 왜 하십니까?',
     reasonSub: '지난번과 같은 문장은 받지 않습니다.',
     yesterday: '지난 학습일의 이유',
-    reasonPlaceholder: '오늘 이걸 하는 이유를 쓰십시오.',
+    reasonPlaceholder: '시작한 계기나 해낸 뒤 하고 싶은 일을 쓰십시오.',
     sameAsYesterday: '지난번과 같은 이유입니다. 다른 문장으로 쓰십시오.',
-    reasonLabel: '오늘의 이유',
+    reasonLabel: '나의 이유',
     needChars: (n: number) => `${n}자 더 쓰십시오.`,
     maxChars: (n: number) => `${n}자까지 쓸 수 있습니다.`,
     // 단계별 시간(첫 학습 규칙 모달)
@@ -393,7 +393,7 @@ export const copy = {
     minutes: (m: number) => `${m}분`,
     chars: (n: number) => `영어 ${n.toLocaleString()}자`,
     summary: (words: number, expressions: number) => `지금까지 단어 ${words}개와 표현 ${expressions}개를 배웠습니다.`,
-    reason: '오늘의 이유',
+    reason: '나의 이유',
     me: '나',
     coach: '코치',
     quiz: '복습 문제',

@@ -159,10 +159,10 @@ def session_page(b, email: str):
 
 
 def start_today(page, reason: str):
-    """홈에서 시작하기 → 오늘의 이유 → 이유 제출하기"""
+    """홈에서 시작하기 → 나의 이유 → 이유 제출하기"""
     click(page, '시작하기')
     settle(page)
-    page.get_by_placeholder('오늘 이걸 하는 이유를 쓰십시오.').fill(reason)
+    page.get_by_placeholder('시작한 계기나 해낸 뒤 하고 싶은 일을 쓰십시오.').fill(reason)
     click(page, '이유 제출하기')  # U9 D3: 오늘의 이유 '시작하기' → '이유 제출하기'
     settle(page, 2500)
 
@@ -181,9 +181,9 @@ def s3(b, c: Check):
     c.shot(page, '1홈정각')
     click(page, '시작하기')
     settle(page)
-    c.ok('오늘의 이유 화면', has(page, '오늘은 왜 하십니까?'), page.url)
+    c.ok('나의 이유 화면', has(page, '이걸 왜 하십니까?'), page.url)
     c.shot(page, '2이유')
-    page.get_by_placeholder('오늘 이걸 하는 이유를 쓰십시오.').fill('출장 전에 카페 주문 한 문장이라도 더 말해 보려고 합니다.')
+    page.get_by_placeholder('시작한 계기나 해낸 뒤 하고 싶은 일을 쓰십시오.').fill('출장 전에 카페 주문 한 문장이라도 더 말해 보려고 합니다.')
     click(page, '이유 제출하기')  # U9 D3
     settle(page, 3000)
     c.ok('A 단계(첫날 수준 확인)', '/session/learn' in page.url and (has(page, '수준 확인') or has(page, '지난 학습 복습')), text(page)[:200].replace('\n', ' / '))
