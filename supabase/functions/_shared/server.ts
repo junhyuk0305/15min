@@ -11,6 +11,8 @@ export type Deps = {
   repo: Repo;
   config: Config;
   transport: Transport;
+  /** AI 중계 전송을 사용자 client ID로 만든다. 없으면 중계를 쓰지 않는다. */
+  relay?: (client: string) => Transport;
   now: () => number;
   observe?: (e: AttemptEvent) => void;
 };

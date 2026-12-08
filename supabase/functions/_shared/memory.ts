@@ -1,4 +1,5 @@
 // 메모리 Repo. 단위 테스트와 평가(evals)에서 DB 없이 함수 흐름을 돌린다. 운영 코드는 쓰지 않는다.
+import { RELAY_MODEL } from './config.ts';
 import type { MessageQuery, Repo, ReserveResult, UsageReservation } from './repo.ts';
 import type {
   DayRow,
@@ -144,6 +145,9 @@ export class MemoryRepo implements Repo {
     const u = this.t.ai_usage.find((x) => x.id === id);
     if (u) Object.assign(u, patch);
     return Promise.resolve();
+  }
+  countDirectUsage(userId: string, day: string) {
+    return Promise.resolve(this.t.ai_usage.filter((u) => u.user_id === userId && u.day === day && u.model !== RELAY_MODEL).length);
   }
   listReflections(userId: string, day: string) {
     return Promise.resolve(this.t.reflections.filter((r) => r.user_id === userId && r.day === day).sort(byTime));

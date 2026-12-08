@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
+import { useAiReason } from '../aiReason';
 import { ApiError, createApi, kindOfCode, withTimeout } from '../api';
 
 // 진짜 supabase-js 클라이언트에 가짜 fetch를 넣어 오류 종류별로 확인한다.
@@ -142,6 +143,16 @@ test('Edge Function 오류 본문 {error}가 kind와 code가 된다', async () =
   assert.deepEqual(await kindOf(api.quizNext('g', 'd', 'A')), { kind: 'timeout', code: 'timeout' });
   assert.deepEqual(await kindOf(api.retro('g', 'd')), { kind: 'invalid', code: 'invalid' });
   assert.deepEqual(await kindOf(api.deleteAccount()), { kind: 'server', code: 'server' });
+});
+
+test('Edge Function 오류 본문 reason(AI 중계 이유 코드)을 오류와 화면 상태에 싣고, 다음 요청 때 지운다', async () => {
+  const { api } = setup([{ status: 502, body: { error: 'ai_failed', reason: 'daily_limit' } }, { status: 502, body: { error: 'ai_failed' } }]);
+  const e = await api.retro('g', 'd').catch((x: unknown) => x);
+  assert.ok(e instanceof ApiError);
+  assert.deepEqual([e.kind, e.code, e.reason], ['server', 'ai_failed', 'daily_limit']);
+  assert.equal(useAiReason.getState().reason, 'daily_limit');
+  await api.retro('g', 'd').catch(() => undefined);
+  assert.equal(useAiReason.getState().reason, null);
 });
 
 test('Edge Function 네트워크 실패는 network, 응답 없음은 timeout', async () => {

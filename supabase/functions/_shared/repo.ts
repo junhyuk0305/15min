@@ -63,6 +63,8 @@ export interface Repo {
   /** 상한(하루, 마지막 목표 생성 이후 목표 설정, 전체 하루)을 원자적으로 세고 ai_usage 한 줄(ok=false)을 잡는다. */
   reserveUsage(q: UsageReservation): Promise<ReserveResult>;
   finishUsage(id: number, patch: Pick<UsageRow, 'input_tokens' | 'output_tokens' | 'latency_ms' | 'ok'>): Promise<void>;
+  /** 그날 이 사용자의 ai_usage 중 중계(model=relay)가 아닌 호출 수. */
+  countDirectUsage(userId: string, day: string): Promise<number>;
 
   listReflections(userId: string, day: string): Promise<ReflectionRow[]>;
   insertReflections(rows: ReflectionRow[]): Promise<void>;

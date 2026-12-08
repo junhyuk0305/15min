@@ -15,11 +15,20 @@ export const DEFAULT_GOAL_SETUP_LIMIT = 30;
 /** 모든 사용자를 합친 하루 AI 호출 상한. 비용 안전판. */
 export const DEFAULT_GLOBAL_DAILY_LIMIT = 20_000;
 
+// 교수자 AI 중계(데모용). 사용자별 하루 Gemini 호출이 GEMINI_PER_DAY를 넘으면 그 뒤 호출은 중계로 보낸다.
+// 중계 규칙: 같은 요청을 자동으로 반복하지 않는다. 실패 이유 코드는 앱 화면에 보인다.
+export const RELAY_URL = 'https://w13-ai-relay.shimys1177.chatgpt.site/api/ai';
+export const RELAY_APP = 'yourtime';
+export const RELAY_MODEL = 'relay';
+export const GEMINI_PER_DAY = 8;
+
 export type Tier = 'main' | 'light';
 
 export type Config = {
   fake: boolean;
   apiKey: string | null;
+  /** 중계 코드. 없으면 중계를 쓰지 않고 Gemini만 쓴다. */
+  relayCode?: string | null;
   models: Record<Tier, string>;
   dailyLimit: number;
   goalSetupLimit: number;
@@ -49,6 +58,7 @@ export function loadConfig(env: Env = Deno.env): Config {
   return {
     fake,
     apiKey: env.get('GEMINI_API_KEY') || null,
+    relayCode: env.get('AI_RELAY_CODE') || null,
     models: {
       main: env.get('AI_MODEL_MAIN') || DEFAULT_MODEL_MAIN,
       light: env.get('AI_MODEL_LIGHT') || DEFAULT_MODEL_LIGHT,

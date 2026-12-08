@@ -67,15 +67,25 @@ export async function loadSession(ctx: Ctx, goalId: string, dayKey: string): Pro
 }
 
 /** 모델 호출기를 만든다. 호출마다(재시도 포함) 상한을 세고 사용량을 기록한다. 상한 종류는 요청의 fn으로 정한다. */
-export function aiFor(ctx: Ctx, profile: Profile): Promise<Ai> {
+export async function aiFor(ctx: Ctx, profile: Profile): Promise<Ai> {
   const day = learningDay(ctx.now(), APP_TIME_ZONE);
-  return Promise.resolve(createAi({
+  const relay = ctx.relay
+    ? { transport: ctx.relay(await relayClient(ctx.userId)), directCallsToday: () => ctx.repo.countDirectUsage(ctx.userId, day) }
+    : undefined;
+  return createAi({
     config: ctx.config,
     transport: ctx.transport,
     meter: usageMeter(ctx.repo, ctx.config, ctx.userId, day),
     observe: ctx.observe,
     now: ctx.now,
-  }));
+    relay,
+  });
+}
+
+/** 중계에 보내는 client ID. 사용자 id의 SHA-256 앞 16자리라 개인정보가 들어가지 않고 사용자마다 같다. */
+export async function relayClient(userId: string): Promise<string> {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`yourtime-relay:${userId}`));
+  return 'u' + Array.from(new Uint8Array(hash).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** 저장된 사용자 메시지가 다른 사용자, 다른 자리의 것이면 거부한다(남의 id 재사용 방지). */

@@ -12,6 +12,7 @@ import {
   type Session,
   type SupabaseClient,
 } from '@supabase/supabase-js';
+import { setAiReason } from './aiReason';
 import {
   dayFromRow,
   goalFromRow,
@@ -53,11 +54,14 @@ export type ApiErrorKind =
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly code?: string;
-  constructor(kind: ApiErrorKind, code?: string) {
+  /** AI 중계 실패 이유 코드(Edge Function 본문 reason) */
+  readonly reason?: string;
+  constructor(kind: ApiErrorKind, code?: string, reason?: string) {
     super(code ? `${kind}:${code}` : kind);
     this.name = 'ApiError';
     this.kind = kind;
     this.code = code;
+    this.reason = reason;
   }
 }
 
@@ -123,12 +127,15 @@ export async function fromFunctions(error: unknown): Promise<ApiError> {
   if (error instanceof FunctionsHttpError) {
     const res = error.context as Response;
     let code: unknown;
+    let reason: unknown;
     try {
-      code = ((await res.json()) as { error?: unknown } | null)?.error;
+      const body = (await res.json()) as { error?: unknown; reason?: unknown } | null;
+      code = body?.error;
+      reason = body?.reason;
     } catch {
       code = undefined; // 본문이 JSON이 아니면 상태 코드로만 판단한다
     }
-    if (typeof code === 'string' && code) return new ApiError(kindOfCode(code), code);
+    if (typeof code === 'string' && code) return new ApiError(kindOfCode(code), code, typeof reason === 'string' && reason ? reason : undefined);
     return byStatus(res.status);
   }
   if (error instanceof FunctionsRelayError) return new ApiError('server', 'relay');
@@ -268,10 +275,15 @@ export function createApi(opts: ApiOptions) {
 
   async function invoke<T>(fn: string, body: Raw): Promise<T> {
     return authed(async () => {
+      setAiReason(null);
       const res = await withTimeout((signal) => sb().functions.invoke(fn, { body, signal }), timeoutMs).catch((e: unknown) => {
         throw toApiError(e);
       });
-      if (res.error) throw await fromFunctions(res.error);
+      if (res.error) {
+        const err = await fromFunctions(res.error);
+        setAiReason(err.reason ?? null);
+        throw err;
+      }
       return res.data as T;
     });
   }

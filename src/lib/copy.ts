@@ -468,6 +468,8 @@ export const copy = {
 
   error: {
     generic: '처리하지 못했습니다. 잠시 후 다시 시도하십시오.',
+    // AI 중계 실패 이유 코드. ErrorLine이 오류 문구 아래에 작게 보인다
+    aiRelay: (reason: string) => `중계 실패: ${reason}`,
     // 종류별 두 문장: 무엇이 안 됐는지, 무엇을 하면 되는지(MP 7.6-5). errorText()가 고른다.
     kind: {
       network: '서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하십시오.',

@@ -1,8 +1,9 @@
 // _shared 모듈 단위 테스트: 스키마 검증, uuid v5, 글 규칙, 설정, Gemini 호출기.
 import assert from 'node:assert/strict';
 import { loadConfig } from '../_shared/config.ts';
-import { HttpError } from '../_shared/errors.ts';
-import { createAi, extractText, geminiTransport, type Meter, type Transport, TransportError } from '../_shared/gemini.ts';
+import { relayClient } from '../_shared/context.ts';
+import { errorResponse, HttpError } from '../_shared/errors.ts';
+import { createAi, extractText, geminiTransport, type Meter, relayTransport, splitForRelay, type Transport, TransportError } from '../_shared/gemini.ts';
 import { SCHEMA as GOAL_SCHEMA } from '../_shared/prompts/goal-setup.ts';
 import { buildOpeningInput, buildVariantInput, TURN_SCHEMA } from '../_shared/prompts/lesson-turn.ts';
 import { GRADE_SCHEMA, QUESTION_SCHEMA } from '../_shared/prompts/review-quiz.ts';
@@ -251,4 +252,102 @@ Deno.test('createAi: timeout은 재시도하지 않고 504 timeout', async () =>
   };
   await assert.rejects(aiWith(t, []).generate(gradeReq()), (e) => e instanceof HttpError && e.code === 'timeout');
   assert.equal(n, 1);
+});
+
+Deno.test('중계 나누기: 줄 단위로 1500자 이하 조각, 긴 한 줄은 자른다, 내용은 그대로', () => {
+  const text = ['a'.repeat(1000), 'b'.repeat(800), 'c'.repeat(3200), 'd'].join('\n');
+  const parts = splitForRelay(text);
+  assert.ok(parts.every((p) => p.length <= 1500));
+  assert.equal(parts.join('\n').replace(/\n/g, ''), text.replace(/\n/g, ''));
+  assert.deepEqual(splitForRelay('짧은 글\n둘째 줄'), ['짧은 글\n둘째 줄']);
+});
+
+Deno.test('중계 전송: 요청 모양(code, app, client, 지시문, 스키마를 붙인 입력, json)과 응답 파싱', async () => {
+  let sent: Record<string, unknown> = {};
+  let url = '';
+  const fetchFn = ((u: string | URL | Request, init?: RequestInit) => {
+    url = String(u);
+    sent = JSON.parse(String(init?.body));
+    return Promise.resolve(new Response(JSON.stringify({ ok: true, text: '{"correct":true,"feedback":"맞았습니다."}' }), { status: 200 }));
+  }) as typeof fetch;
+  const r = await relayTransport('CODE', 'u123', fetchFn)(req);
+  assert.equal(r.text, '{"correct":true,"feedback":"맞았습니다."}');
+  assert.ok(url.endsWith('/api/ai'));
+  assert.deepEqual([sent.code, sent.app, sent.client, sent.json], ['CODE', 'yourtime', 'u123', true]);
+  assert.equal(sent.system, 's');
+  const msgs = sent.messages as { role: string; content: string }[];
+  assert.equal(msgs.length, 1);
+  assert.equal(msgs[0].role, 'user');
+  assert.ok(msgs[0].content.startsWith('i\n') && msgs[0].content.includes('"feedback"'), '스키마를 입력 끝에 붙인다');
+});
+
+Deno.test('중계 전송: {ok:false, reason}과 깨진 본문은 이유 코드를 단 fatal', async () => {
+  const reply = (status: number, body: string) => (() => Promise.resolve(new Response(body, { status }))) as unknown as typeof fetch;
+  await assert.rejects(
+    relayTransport('c', 'u', reply(429, '{"ok":false,"reason":"daily_limit"}'))(req),
+    (e) => e instanceof TransportError && e.kind === 'fatal' && e.reason === 'daily_limit',
+  );
+  await assert.rejects(relayTransport('c', 'u', reply(502, 'gateway'))(req), (e) => e instanceof TransportError && e.reason === 'upstream_error');
+});
+
+function aiWithRelay(direct: Transport, relay: Transport, usage: Usage[]) {
+  return createAi({
+    config: { ...config, fake: false, apiKey: 'k' },
+    transport: direct,
+    meter: meterInto(usage),
+    relay: { transport: relay, directCallsToday: () => Promise.resolve(usage.filter((u) => u.model !== 'relay').length) },
+  });
+}
+
+Deno.test('createAi 중계: 그날 직접 호출 8번까지는 Gemini, 9번째부터 중계', async () => {
+  const usage: Usage[] = [];
+  const calls: string[] = [];
+  const ok = (who: string): Transport => () => {
+    calls.push(who);
+    return Promise.resolve({ text: '{"correct":true,"feedback":"맞았습니다."}', inputTokens: 1, outputTokens: 1 });
+  };
+  const ai = aiWithRelay(ok('gemini'), ok('relay'), usage);
+  for (let i = 0; i < 10; i++) await ai.generate(gradeReq());
+  assert.deepEqual(calls, [...Array(8).fill('gemini'), 'relay', 'relay']);
+  assert.deepEqual(usage.map((u) => u.model).slice(7), ['test-light', 'relay', 'relay']);
+});
+
+Deno.test('createAi 중계: 실패는 재시도, 재요청 없이 이유 코드를 달고 끝난다', async () => {
+  const usage: Usage[] = Array.from({ length: 8 }, () => ({ fn: 'x', prompt_version: 'v', model: 'test-light', input_tokens: 0, output_tokens: 0, latency_ms: 0, ok: true }));
+  const gemini: Transport = () => Promise.reject(new Error('Gemini를 부르면 안 된다'));
+  let n = 0;
+  const limited: Transport = () => {
+    n++;
+    return Promise.reject(new TransportError('fatal', 'relay', 'client_limit'));
+  };
+  await assert.rejects(aiWithRelay(gemini, limited, usage).generate(gradeReq()), (e) => e instanceof HttpError && e.code === 'ai_failed' && e.reason === 'client_limit');
+  assert.equal(n, 1);
+  // 5xx 같은 재시도 대상 오류도 중계에는 다시 보내지 않는다
+  let m = 0;
+  const flaky: Transport = () => {
+    m++;
+    return Promise.reject(new TransportError('retryable', 'reset'));
+  };
+  await assert.rejects(aiWithRelay(gemini, flaky, usage).generate(gradeReq()), (e) => e instanceof HttpError && e.code === 'ai_failed');
+  assert.equal(m, 1);
+  // 규칙에 안 맞는 답도 재요청하지 않는다
+  let k = 0;
+  const bad: Transport = () => {
+    k++;
+    return Promise.resolve({ text: '{not json', inputTokens: 0, outputTokens: 0 });
+  };
+  await assert.rejects(aiWithRelay(gemini, bad, usage).generate(gradeReq()), (e) => e instanceof HttpError && e.reason === 'bad_output');
+  assert.equal(k, 1);
+});
+
+Deno.test('오류 응답: 중계 이유 코드가 있으면 본문에 싣는다', async () => {
+  assert.deepEqual(await errorResponse(new HttpError('ai_failed', 'x', 'daily_limit')).json(), { error: 'ai_failed', reason: 'daily_limit' });
+  assert.deepEqual(await errorResponse(new HttpError('ai_failed')).json(), { error: 'ai_failed' });
+});
+
+Deno.test('중계 client ID: 사용자마다 같고, 사용자 id를 드러내지 않는다', async () => {
+  const a = await relayClient('11111111-1111-4111-8111-111111111111');
+  assert.equal(a, await relayClient('11111111-1111-4111-8111-111111111111'));
+  assert.notEqual(a, await relayClient('22222222-2222-4222-8222-222222222222'));
+  assert.match(a, /^u[0-9a-f]{16}$/);
 });

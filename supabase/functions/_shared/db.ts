@@ -1,5 +1,6 @@
 // 운영 DB 접근: service role 클라이언트로 Repo를 구현한다. index.ts(prod.ts)에서만 불러온다.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { RELAY_MODEL } from './config.ts';
 import { HttpError } from './errors.ts';
 import type { MessageQuery, Repo, ReserveResult, UsageReservation } from './repo.ts';
 import type {
@@ -146,6 +147,12 @@ export class SupabaseRepo implements Repo {
 
   async finishUsage(id: number, patch: Pick<UsageRow, 'input_tokens' | 'output_tokens' | 'latency_ms' | 'ok'>) {
     must(await this.db.from('ai_usage').update(patch).eq('id', id), 'finish usage');
+  }
+
+  async countDirectUsage(userId: string, day: string) {
+    const r = await this.db.from('ai_usage').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('day', day).neq('model', RELAY_MODEL);
+    must(r, 'count usage');
+    return r.count ?? 0;
   }
 
   async listReflections(userId: string, day: string) {
