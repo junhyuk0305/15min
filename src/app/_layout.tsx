@@ -7,6 +7,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorScreen } from '@/components/ErrorScreen';
+import { TestNoticeHost } from '@/components/TestNotice';
 import { showToast, ToastHost } from '@/components/Toast';
 import { copy, errorText } from '@/lib/copy';
 import { useFontsReady } from '@/lib/fonts';
@@ -17,7 +18,7 @@ import { buildPlan } from '@/lib/plan';
 import { reportError } from '@/lib/report';
 import { redirectFor } from '@/lib/route';
 import { useRuntime } from '@/lib/runtime';
-import { planInputOf, routeInputOf, tapStateOf } from '@/lib/selectors';
+import { onDeviceClock, planInputOf, routeInputOf, tapStateOf } from '@/lib/selectors';
 import { nowMs, todayKey, useApp } from '@/lib/store';
 import { configMissing } from '@/lib/supabase';
 import { C, FRAME_MAX, S, T } from '@/lib/theme';
@@ -80,11 +81,12 @@ function useHydrated() {
   return done;
 }
 
-/** 서버 캐시로 오늘과 내일 알림을 다시 건다. 학습 중에는 걸지 않는다 */
+/** 서버 캐시로 오늘과 내일 알림을 다시 건다. 학습 중에는 걸지 않는다. 계획은 서버 시각이라 기기 시각으로 바꿔 건다(계약 1.3) */
 function replan() {
   if (useRuntime.getState().inSession) return;
   const s = useApp.getState();
-  const job = s.authed ? applyPlan(buildPlan(planInputOf(s, nowMs()))) : clearAll();
+  // 테스트 모드(2026-12-08): 시계를 옮긴 계정도 알림이 맞는 순간에 울리게 at - serverOffset으로 건다
+  const job = s.authed ? applyPlan(onDeviceClock(buildPlan(planInputOf(s, nowMs())), s.serverOffset)) : clearAll();
   job.catch((e: unknown) => reportError(e, 'notify'));
 }
 
@@ -319,6 +321,8 @@ export default function RootLayout() {
       <Stack screenOptions={screenOptions(reduced)} screenLayout={webFade} />
       <NoticeToToast />
       <ToastHost />
+      {/* 테스트 모드(2026-12-08): 웹판 알림 띠. 어느 화면에서든 보인다 */}
+      <TestNoticeHost />
       {__DEV__ ? <DevCrash /> : null}
     </Frame>
   );

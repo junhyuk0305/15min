@@ -70,7 +70,8 @@ function studyOrdinal(goal: Goal, day: string): number {
   return n;
 }
 
-function material(goal: Goal, input: PlanInput, today: string, remainMinutes: number): NagMaterial {
+// 테스트 모드(2026-12-08): 알림 지금 받기(selectors.testNotifyOf)가 같은 독촉 재료를 쓰게 내보낸다
+export function material(goal: Goal, input: PlanInput, today: string, remainMinutes: number): NagMaterial {
   return {
     targetMinutes: settingsFor(goal, today).targetMinutes,
     remainMinutes,
