@@ -76,6 +76,41 @@ test('RPC는 /rest/v1/rpc/<이름>에 인자를 그대로 보낸다', async () =
   assert.deepEqual(JSON.parse(calls[0].body ?? '{}'), { p_goal: 'goal-1' });
 });
 
+// 테스트 모드(2026-12-08)
+test('테스트 RPC 4개의 요청 모양과 응답', async () => {
+  const at = Date.parse('2026-12-10T13:00:00.000Z');
+  const dayRow = { goal_id: 'goal-1', day: '2026-12-08', user_id: 'u', status: 'done', target_minutes: 10, coupon_earned: true };
+  const { api, calls } = setup([
+    { status: 200, body: '2026-12-10T13:00:00+00:00' },
+    { status: 200, body: { day: dayRow, coupon_earned: true, coupons: 4 } },
+    { status: 200, body: null },
+    { status: 200, body: null },
+  ]);
+  assert.equal(await api.testSetClock(at), at);
+  const filled = await api.testFillDay('goal-1', '2026-12-08');
+  assert.equal(filled.couponEarned, true);
+  assert.equal(filled.coupons, 4);
+  assert.equal(filled.day.status, 'done');
+  await api.testEndGiveup('goal-1');
+  await api.testEndSuspension();
+
+  assert.deepEqual(
+    calls.map((c) => [c.url.replace(/^.*\/rest\/v1\/rpc\//, ''), c.method, JSON.parse(c.body ?? '{}')]),
+    [
+      ['test_set_clock', 'POST', { p_at: '2026-12-10T13:00:00.000Z' }],
+      ['test_fill_day', 'POST', { p_goal: 'goal-1', p_day: '2026-12-08' }],
+      ['test_end_giveup', 'POST', { p_goal: 'goal-1' }],
+      ['test_end_suspension', 'POST', {}],
+    ],
+  );
+});
+
+test('테스트 RPC 실패 코드: 과거 시각은 invalid, 포기 신청 없으면 not_active', async () => {
+  const { api } = setup([pg('invalid'), pg('not_active')]);
+  assert.deepEqual(await kindOf(api.testSetClock(0)), { kind: 'invalid', code: 'invalid' });
+  assert.deepEqual(await kindOf(api.testEndGiveup('goal-1')), { kind: 'invalid', code: 'not_active' });
+});
+
 test('네트워크 실패는 network', async () => {
   const { api } = setup(['network']);
   assert.equal((await kindOf(api.settleMe())).kind, 'network');

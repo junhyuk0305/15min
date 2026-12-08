@@ -39,6 +39,8 @@ export type ReserveResult = { ok: true; id: number } | { ok: false; limit: 'dail
 export interface Repo {
   userIdFromToken(token: string): Promise<string | null>;
   getProfile(userId: string): Promise<Profile | null>;
+  /** 테스트 모드(2026-12-08): 그 사용자 서버 시계의 이동량(ms). 시계 행이 없으면 0. */
+  clockOffset(userId: string): Promise<number>;
   getGoal(goalId: string): Promise<GoalRow | null>;
   getDay(goalId: string, day: string): Promise<DayRow | null>;
   listDays(goalId: string): Promise<DayRow[]>;

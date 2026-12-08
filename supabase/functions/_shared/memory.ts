@@ -25,6 +25,8 @@ export type Tables = {
   ai_usage: UsageRow[];
   reflections: ReflectionRow[];
   deleted: string[];
+  /** 테스트 모드(2026-12-08): 사용자별 시계 이동량(ms) */
+  clock: Record<string, number>;
 };
 
 const byTime = (a: { created_at: string; id: string }, b: { created_at: string; id: string }) =>
@@ -45,12 +47,17 @@ export class MemoryRepo implements Repo {
       ai_usage: [],
       reflections: [],
       deleted: [],
+      clock: {},
       ...structuredClone(init),
     };
   }
 
   userIdFromToken(token: string) {
     return Promise.resolve(this.t.tokens[token] ?? null);
+  }
+  // 테스트 모드(2026-12-08)
+  clockOffset(userId: string) {
+    return Promise.resolve(this.t.clock[userId] ?? 0);
   }
   getProfile(userId: string) {
     return Promise.resolve(this.t.profiles.find((p) => p.user_id === userId) ?? null);

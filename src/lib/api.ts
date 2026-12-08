@@ -426,6 +426,32 @@ export function createApi(opts: ApiOptions) {
       await rpc('report_ai_text', { p_fn: fn, p_text: text, p_reason: reason });
     },
 
+    // ----- 테스트 모드(2026-12-08) -----
+
+    /** 내 서버 시각을 at(epoch ms)으로 옮긴다. 앞으로만 간다(과거면 invalid). 옮긴 시각을 돌려준다 */
+    async testSetClock(at: number): Promise<number> {
+      const v = await rpc<string>('test_set_clock', { p_at: new Date(at).toISOString() });
+      const n = Date.parse(v);
+      if (!Number.isFinite(n)) throw new ApiError('server', 'bad_time');
+      return n;
+    },
+
+    /** 그날(오늘 또는 지난 학습일)을 완료로 채운다. 쿠폰은 서버가 날 순서대로 다시 센다 */
+    async testFillDay(goalId: string, day: string): Promise<CompleteDayResult> {
+      const r = await rpc<Raw>('test_fill_day', { p_goal: goalId, p_day: day });
+      return { day: dayFromRow(r.day as Raw), couponEarned: r.coupon_earned === true, coupons: Number(r.coupons ?? 0) };
+    },
+
+    /** 포기 대기를 바로 끝낸다(신청 + 24시간 + 1초로 시계를 옮겨 확정). 신청 중이 아니면 not_active */
+    async testEndGiveup(goalId: string): Promise<void> {
+      await rpc('test_end_giveup', { p_goal: goalId });
+    },
+
+    /** 정지를 바로 푼다(정지 끝 + 1초로 시계를 옮겨 해제). 정지 중이 아니면 invalid */
+    async testEndSuspension(): Promise<void> {
+      await rpc('test_end_suspension');
+    },
+
     // ----- 읽기 (RLS: 자기 행, 포기 확정 목표는 숨김) -----
 
     async fetchProfile(): Promise<Profile | null> {

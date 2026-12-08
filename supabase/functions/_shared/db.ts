@@ -53,6 +53,12 @@ export class SupabaseRepo implements Repo {
     return data.user.id;
   }
 
+  // 테스트 모드(2026-12-08)
+  async clockOffset(userId: string) {
+    const row = must<{ offset_ms: number } | null>(await this.db.from('test_clock').select('offset_ms').eq('user_id', userId).maybeSingle(), 'clock');
+    return Number(row?.offset_ms ?? 0);
+  }
+
   async getProfile(userId: string) {
     return must<Profile | null>(await this.db.from('profiles').select('*').eq('user_id', userId).maybeSingle(), 'profile');
   }

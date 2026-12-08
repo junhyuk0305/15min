@@ -93,6 +93,13 @@ type Actions = {
   withdrawGiveup: () => Promise<void>;
   declareAchievement: () => Promise<AppGoal>;
   changeSchedule: (startMinutes: number, targetMinutes: number, weekdays: number[]) => Promise<void>;
+  // 테스트 모드(2026-12-08): 서버 시계와 기록을 바꾼다. 끝나면 서버 시각을 다시 맞추고 다시 읽는다
+  /** 내 서버 시각을 at(서버 기준 epoch ms)으로 옮긴다. 앞으로만 간다 */
+  testJump: (at: number) => Promise<void>;
+  /** 그날(YYYY-MM-DD)을 완료로 채운다 */
+  testFillDay: (day: string) => Promise<void>;
+  testEndGiveup: () => Promise<void>;
+  testEndSuspension: () => Promise<void>;
 
   /**
    * B 단계. text가 없으면 시작(되짚기 + 첫 질문, 또는 오늘 대화).
@@ -182,6 +189,12 @@ export const useApp = create<AppState>()(
         const m: Message = { id, goalId, day, phase, role: 'user', text: text.trim(), meta: {}, createdAt: now(), pending: true };
         putMessages(goalId, day, [m]);
         return m;
+      };
+
+      /** 테스트 모드(2026-12-08): 서버 시계나 기록을 바꾼 뒤 서버 시각을 다시 맞추고 다시 읽는다 */
+      const afterTest = async () => {
+        await get().syncTime();
+        await get().refresh();
       };
 
       /** 캐시와 목표 설정 초안(처음 이유 포함)을 지운다. 온보딩 여부만 남긴다 */
@@ -361,6 +374,34 @@ export const useApp = create<AppState>()(
           act(async () => {
             const goal = await api.changeSchedule(requireGoal().id, startMinutes, targetMinutes, weekdays);
             set({ goal });
+          }, true),
+
+        // 테스트 모드(2026-12-08)
+        testJump: (at) =>
+          act(async () => {
+            await api.testSetClock(at);
+            await afterTest();
+          }, true),
+
+        // 테스트 모드(2026-12-08)
+        testFillDay: (day) =>
+          act(async () => {
+            await api.testFillDay(requireGoal().id, day);
+            await afterTest();
+          }, true),
+
+        // 테스트 모드(2026-12-08)
+        testEndGiveup: () =>
+          act(async () => {
+            await api.testEndGiveup(requireGoal().id);
+            await afterTest();
+          }, true),
+
+        // 테스트 모드(2026-12-08)
+        testEndSuspension: () =>
+          act(async () => {
+            await api.testEndSuspension();
+            await afterTest();
           }, true),
 
         lessonTurn: (text, id) =>

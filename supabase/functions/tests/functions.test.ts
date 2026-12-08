@@ -39,6 +39,17 @@ Deno.test('요청: 잘못된 본문은 400 invalid, 남의 목표는 404 not_fou
   assert.equal((await call(lessonTurn, d, { goal_id: GOAL, day: '2026-10-19' })).body.error, 'closed');
 });
 
+// 테스트 모드(2026-12-08)
+Deno.test('시계: 사용자 시계를 하루 옮기면 ctx.now도 하루 뒤다. 다른 사용자는 그대로', async () => {
+  const repo = seed({ clock: { [USER]: 86_400_000 }, days: [day({ day: '2026-10-21' })] });
+  assert.equal((await call(lessonTurn, deps(repo), { goal_id: GOAL, day: TODAY })).body.error, 'closed');
+  const r = await call(lessonTurn, deps(repo), { goal_id: GOAL, day: '2026-10-21' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.messages[0].created_at, new Date(NOW + 86_400_000).toISOString());
+  const other = seed({ clock: { [OTHER]: 86_400_000 } });
+  assert.equal((await call(lessonTurn, deps(other), { goal_id: GOAL, day: TODAY })).status, 200);
+});
+
 // ---------- 상한 ----------
 
 function usageRows(n: number, p: Partial<UsageRow> = {}): UsageRow[] {

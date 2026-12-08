@@ -36,7 +36,9 @@ export function makeHandler(handle: Handle, deps: () => Deps) {
         throw new HttpError('invalid', 'json');
       }
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError('invalid', 'body');
-      const out = await handle({ ...d, userId }, body as Record<string, unknown>);
+      // 테스트 모드(2026-12-08): 사용자 서버 시계의 이동량을 ctx.now에 더한다. 요청마다 한 번 읽는다.
+      const offset = await d.repo.clockOffset(userId);
+      const out = await handle({ ...d, now: () => d.now() + offset, userId }, body as Record<string, unknown>);
       return json(200, out);
     } catch (e) {
       return errorResponse(e);
