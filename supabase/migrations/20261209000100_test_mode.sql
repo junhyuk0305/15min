@@ -28,7 +28,7 @@ as $$
   select now() + coalesce((select c.offset_ms from public.test_clock c where c.user_id = p_uid), 0) * interval '1 millisecond';
 $$;
 
--- 시계를 p_at으로 옮긴다. 앞으로만 가는지는 부르는 쪽이 본다
+-- 시계를 p_at으로 옮긴다. 이동량은 줄이지 않는다. 같은 계정 요청이 동시에 와도 시계가 뒤로 가지 않는다
 create function app_private.move_clock(p_uid uuid, p_at timestamptz)
 returns void
 language sql
@@ -36,7 +36,7 @@ set search_path = ''
 as $$
   insert into public.test_clock (user_id, offset_ms)
   values (p_uid, floor(extract(epoch from p_at - now()) * 1000)::bigint)
-  on conflict (user_id) do update set offset_ms = excluded.offset_ms;
+  on conflict (user_id) do update set offset_ms = greatest(public.test_clock.offset_ms, excluded.offset_ms);
 $$;
 
 revoke all on function
@@ -217,7 +217,9 @@ as $$
 declare
   v_uid uuid := auth.uid();
 begin
-  if v_uid is null or p_at is null or p_at < app_private.now_for(v_uid) then
+  -- 365일 상한: 먼 미래로 가면 settle_user가 하루마다 날 행을 만들어 쓰기가 폭증한다
+  if v_uid is null or p_at is null or p_at < app_private.now_for(v_uid)
+     or p_at > app_private.now_for(v_uid) + interval '365 days' then
     perform app_private.err('invalid');
   end if;
   perform app_private.move_clock(v_uid, p_at);

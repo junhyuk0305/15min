@@ -661,6 +661,9 @@ export const copy = {
     endGiveupYes: '포기 확정하기',
     // 15번 이용 정지
     endSuspension: '정지 풀기 (테스트)',
+    endSuspensionTitle: '정지를 지금 푸시겠습니까?',
+    endSuspensionBody: '시계를 정지가 끝나는 시각으로 옮깁니다. 시계는 되돌릴 수 없습니다.',
+    endSuspensionYes: '정지 풀기',
   },
 
   notify: {

@@ -2,7 +2,7 @@
 -- 트랜잭션 안에서 now()는 고정이다. 날짜는 T(지금의 서울 하루 키) 기준으로 만든다.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(44);
 
 create function pg_temp.t() returns date language sql as $$
   select ((now() at time zone 'Asia/Seoul') - interval '4 hours')::date
@@ -86,6 +86,11 @@ select is(pg_temp.writes('00000000-0000-4000-8000-00000000e004', pg_temp.t()), a
 select throws_ok($$select public.test_set_clock(now() + interval '1 day')$$, 'P0001', 'invalid', '과거로는 못 간다');
 select throws_ok($$select public.test_set_clock(null)$$, 'P0001', 'invalid', 'null은 받지 않는다');
 select lives_ok($$select public.test_set_clock(now() + interval '3 days')$$, '같은 시각은 그대로 둔다');
+select throws_ok($$select public.test_set_clock(now() + interval '3 days' + interval '366 days')$$, 'P0001', 'invalid',
+  '지금 내 시각에서 365일보다 먼 미래로는 못 간다');
+-- 동시에 온 요청이 가까운 시각을 늦게 써도 시계는 뒤로 가지 않는다
+select app_private.move_clock('00000000-0000-4000-8000-00000000e004', now() + interval '1 day');
+select is(public.server_now(), now() + interval '3 days', 'move_clock은 이동량을 줄이지 않는다');
 
 -- 옮긴 시각으로 공개 RPC가 돈다
 select is((public.start_day('00000000-0000-4000-8000-00000000e004', '시계를 옮긴 날에 학습을 시작해 봅니다')).day,

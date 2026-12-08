@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { AccountMenu } from '@/components/AccountLinks';
+// 테스트 모드(2026-12-08): 정지 바로 풀기 확인 시트
+import { ConfirmSheet } from '@/components/BottomSheet';
 import { Composer } from '@/components/Composer';
 import { ErrorLine } from '@/components/ErrorLine';
 import { Header } from '@/components/Header';
@@ -67,6 +69,7 @@ export default function Suspended() {
   const { open: openMenu, toReasons } = menu;
   // 테스트 모드(2026-12-08): 정지 바로 풀기(15번)
   const endSuspension = useAction();
+  const [askEnd, setAskEnd] = useState(false);
   const targetOf = useCallback((l: Line) => ({ id: l.id, text: l.text, send: (r: string) => useApp.getState().reportMessage(l.id, r) }), []);
   // Transcript는 memo다. 넘기는 함수를 고정해 다시 그릴 때마다 목록을 다시 그리지 않게 한다(UXP 6.3)
   const onLine = useCallback((l: Line) => openMenu(targetOf(l)), [openMenu, targetOf]);
@@ -163,8 +166,23 @@ export default function Suspended() {
       <TextButton
         title={copy.testMode.endSuspension}
         busy={endSuspension.busy}
-        onPress={() => void endSuspension.run(useApp.getState().testEndSuspension)}
+        onPress={() => {
+          endSuspension.clear();
+          setAskEnd(true);
+        }}
         style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+      />
+      <ConfirmSheet
+        visible={askEnd}
+        onClose={() => setAskEnd(false)}
+        title={copy.testMode.endSuspensionTitle}
+        body={copy.testMode.endSuspensionBody}
+        primary={copy.testMode.keep}
+        onPrimary={() => setAskEnd(false)}
+        secondary={copy.testMode.endSuspensionYes}
+        onSecondary={() => void endSuspension.run(useApp.getState().testEndSuspension).then(() => setAskEnd(false))}
+        danger
+        busy={endSuspension.busy}
       />
       {open ? (
         <>
