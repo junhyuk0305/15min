@@ -189,7 +189,6 @@ export function LessonPanel({ header, banner, overlay, request, setFailed, touch
         lines={lines}
         partnerName={goal.situation.partner || t.coach}
         waiting={busy}
-        note={t.uncounted}
         target={reveal.target}
         isNew={reveal.isNew}
         onLine={onLine}

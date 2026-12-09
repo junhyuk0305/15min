@@ -20,6 +20,7 @@ import {
   phaseRemaining,
   phaseTipId,
   quizModalOf,
+  quietCounts,
   quizStep,
   retroAwaitsAnswer,
   retroQuestionNo,
@@ -43,17 +44,40 @@ const start: ClockState = { secs: 0, quietMs: 0, idle: false };
 
 // 시계 멈춤 조건 (기획서 11.2, MP 7.3)
 
-test('시계: 모든 조건이 맞을 때만 돈다', () => {
+test('시계: 응답 대기와 글자 표시도 학습 시간으로 센다. 나머지 멈춤 조건은 그대로다 (2026-12-09)', () => {
   assert.equal(clockRunning(open), true);
-  for (const k of ['waiting', 'revealing', 'offline', 'failed', 'overlay', 'tip', 'blocked'] as const) assert.equal(clockRunning({ ...open, [k]: true }), false, k);
+  for (const k of ['waiting', 'revealing'] as const) assert.equal(clockRunning({ ...open, [k]: true }), true, k);
+  for (const k of ['offline', 'failed', 'overlay', 'tip', 'blocked'] as const) assert.equal(clockRunning({ ...open, [k]: true }), false, k);
   for (const k of ['appActive', 'focused'] as const) assert.equal(clockRunning({ ...open, [k]: false }), false, k);
 });
 
-test('글자 표시 중에는 시계가 멈추고 시간도 딴짓 판정도 늘지 않는다 (UXP 3절)', () => {
-  const running = clockRunning({ ...open, revealing: true });
-  assert.equal(running, false);
-  const s: ClockState = { secs: 40, quietMs: 0, idle: false };
-  assert.deepEqual(tick(s, 600, running).state, s);
+test('응답 대기와 글자 표시 중에는 시간은 늘고 딴짓 판정은 늘지 않는다 (2026-12-09)', () => {
+  for (const k of ['waiting', 'revealing'] as const) {
+    const g = { ...open, [k]: true };
+    let s: ClockState = { secs: 40, quietMs: 0, idle: false };
+    // 응답이 3분 걸려도 딴짓 팝업은 뜨지 않는다
+    for (let i = 0; i < 180; i++) {
+      const r = tick(s, 900, clockRunning(g), quietCounts(g));
+      assert.equal(r.becameIdle, false, k);
+      s = r.state;
+    }
+    assert.deepEqual(s, { secs: 220, quietMs: 0, idle: false }, k);
+  }
+});
+
+test('절대 시간: 15분 학습은 응답을 기다린 시간까지 벽시계 15분에 끝난다 (2026-12-09)', () => {
+  // 20초마다 8초 응답 대기, 2초 글자 표시, 10초 입력
+  let s = start;
+  let wall = 0;
+  while (s.secs < 900 && wall < 2000) {
+    const k = wall % 20;
+    const g = { ...open, waiting: k < 8, revealing: k >= 8 && k < 10 };
+    if (k === 10) s = touch(s);
+    s = tick(s, 900, clockRunning(g), quietCounts(g)).state;
+    wall++;
+  }
+  assert.equal(wall, 900);
+  assert.equal(s.idle, false);
 });
 
 test('처음 안내가 떠 있으면 시계가 멈추고 시간도 딴짓 판정도 늘지 않는다 (UXP 3절 "처음 안내")', () => {
@@ -70,10 +94,11 @@ test('처음 안내가 떠 있으면 시계가 멈추고 시간도 딴짓 판정
 });
 
 test('딴짓 2분은 글자 표시가 끝난 뒤부터 센다', () => {
-  // 응답이 오면 touch로 0이 되고(request의 finally), 표시하는 1.5초 동안은 멈춰 있다
+  // 응답이 오면 touch로 0이 되고(request의 finally), 표시하는 2초 동안 시간은 늘고 딴짓 판정은 늘지 않는다
   let s = touch({ secs: 100, quietMs: 90_000, idle: false });
-  for (let i = 0; i < 2; i++) s = tick(s, 600, clockRunning({ ...open, revealing: true })).state;
-  assert.deepEqual(s, { secs: 100, quietMs: 0, idle: false });
+  const showing = { ...open, revealing: true };
+  for (let i = 0; i < 2; i++) s = tick(s, 600, clockRunning(showing), quietCounts(showing)).state;
+  assert.deepEqual(s, { secs: 102, quietMs: 0, idle: false });
   // 표시가 끝난 뒤 119초까지는 팝업이 없고 120초째에 뜬다
   let idleAt = -1;
   for (let i = 0; i < 125; i++) {
@@ -82,7 +107,7 @@ test('딴짓 2분은 글자 표시가 끝난 뒤부터 센다', () => {
     if (r.becameIdle) idleAt = i;
   }
   assert.equal(idleAt, 119);
-  assert.equal(s.secs, 219);
+  assert.equal(s.secs, 221);
 });
 
 test('시계: 1초씩 세고 5초마다, 끝에서 저장한다', () => {

@@ -78,7 +78,7 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
   const saveFails = useRef(0);
   // 나가기 시트가 떠 있는 동안 시계를 멈춘다(안내 모달). 시계보다 먼저 둔다
   const [leaveOpen, setLeaveOpen] = useState(false);
-  // B의 글자 단위 표시 중에는 응답 중으로 보고 시계를 멈춘다(UXP 3절, 영향지도 B-5)
+  // B의 글자 단위 표시 중. 시간은 세고 딴짓 판정만 멈춘다(2026-12-09). 단계 전환은 표시가 끝난 뒤로 미룬다
   const [revealing, setRevealing] = useState(false);
   // 줄 길게 누르기와 헤더 "⋯" 신고 시트. 떠 있는 동안 시계를 멈춘다(안내 모달, UXP 6.1). 활동은 시계가 생긴 뒤 ref로 잇는다
   const touchRef = useRef<() => void>(() => undefined);
@@ -158,8 +158,9 @@ function LearnBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
   );
 
   // 단계 전환: 시간으로 정한 단계가 화면의 단계와 다르면 안내 뒤 바꾼다(시계는 경계에서 멈춰 있다).
-  // 그 단계를 처음 안내하면 한 줄을 붙이고 더 오래 머문다. 눌러서 넘길 수 있다. 바꾸면 그 안내는 본 것으로 둔다
-  const overlay = overlayFor(shown, clock.secs, targetMinutes, rec.retroSeconds);
+  // 그 단계를 처음 안내하면 한 줄을 붙이고 더 오래 머문다. 눌러서 넘길 수 있다. 바꾸면 그 안내는 본 것으로 둔다.
+  // 응답을 기다리는 시간도 세므로(2026-12-09) 경계에 닿아도 받던 응답이 다 보일 때까지 안내를 미룬다
+  const overlay = waiting > 0 || revealing ? null : overlayFor(shown, clock.secs, targetMinutes, rec.retroSeconds);
   const nextPhase = overlay?.phase ?? null;
   const tipId = nextPhase ? phaseTipId(nextPhase) : null;
   const phaseTip = tipId === 'phase-b' && !bSeen ? copy.tips.phaseB : tipId === 'phase-c' && !cSeen ? copy.tips.phaseC : null;

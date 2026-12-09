@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { clockRunning, dismissIdle, PROBE_MS, tick, touch, type ClockGates, type ClockState } from '@/lib/learn';
+import { clockRunning, dismissIdle, PROBE_MS, quietCounts, tick, touch, type ClockGates, type ClockState } from '@/lib/learn';
 import { clearAll } from '@/lib/notify';
 import { reportError } from '@/lib/report';
 import { useRuntime } from '@/lib/runtime';
@@ -11,7 +11,7 @@ import { nowMs, todayRow, useApp } from '@/lib/store';
 type Gates = Omit<ClockGates, 'appActive' | 'focused'>;
 
 /**
- * 학습과 회고의 시계. 앱이 앞에 있고, 화면이 보이고, gates가 모두 열려 있을 때만 1초씩 센다.
+ * 학습과 회고의 시계. 앱이 앞에 있고, 화면이 보이고, gates가 열려 있을 때만 1초씩 센다(응답 대기와 글자 표시는 센다, clockRunning).
  * limit(단계 경계)에 닿으면 스스로 멈춘다. 화면이 다음 단계로 바꾸면 limit이 늘어 다시 돈다.
  * 2분 동안 활동이 없으면 딴짓 팝업과 진동(기획서 11.2). 5초마다, 경계와 끝에서, 나갈 때 save를 부른다.
  */
@@ -50,7 +50,7 @@ export function useLearnClock({
 
   useEffect(() => {
     const id = setInterval(() => {
-      const r = tick(ref.current, stopRef.current, clockRunning(gatesRef.current));
+      const r = tick(ref.current, stopRef.current, clockRunning(gatesRef.current), quietCounts(gatesRef.current));
       if (r.state === ref.current) return;
       put(r.state);
       if (r.save) saveRef.current(r.state.secs);

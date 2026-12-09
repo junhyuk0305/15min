@@ -303,7 +303,6 @@ function RetroBody({ rec, onGone }: { rec: DayRow; onGone: () => void }) {
         partnerName={t.coach}
         coachSpeaks
         waiting={waiting && failed === null}
-        note={t.uncounted}
         target={reveal.target}
         isNew={reveal.isNew}
         onLine={onLine}

@@ -221,8 +221,6 @@ export const copy = {
     paused: '멈춤',
     me: '나',
     coach: '코치',
-    // 응답 대기 중 점 3개 옆 작은 글자(기획서 11.2 고지)
-    uncounted: '이 시간은 세지 않습니다.',
     inputPlaceholder: '영어로 답하십시오.',
     // 상황 대화 맨 위 지문 한 줄(갭분석 C5). 목표 정하기에서 정한 장소, 내 역할, 상대
     scene: (place: string, me: string, partner: string) => `장면: ${place}. 나는 ${me}, 상대는 ${partner}입니다.`,

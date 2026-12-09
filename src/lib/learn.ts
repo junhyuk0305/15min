@@ -22,15 +22,18 @@ export const MAX_TODAY_REASON = 500;
 
 // ---------- 시계 ----------
 
-/** 시간이 줄어드는 조건(기획서 11.2, MP P6). 하나라도 거짓이면 멈춘다 */
+/**
+ * 시간이 줄어드는 조건(기획서 11.2, MP P6). clockRunning이 보는 조건 중 하나라도 걸리면 멈춘다.
+ * 2026-12-09: 응답 대기와 글자 표시도 학습 시간으로 센다(n분은 벽시계 n분). 두 조건은 딴짓 판정만 멈춘다(quietCounts).
+ */
 export type ClockGates = {
   /** 앱이 앞에 있다 */
   appActive: boolean;
   /** 이 화면이 보이고 있다 */
   focused: boolean;
-  /** 응답을 기다리는 중이다 */
+  /** 응답을 기다리는 중이다. 시간은 센다 */
   waiting: boolean;
-  /** 새 응답을 글자 단위로 보이는 중이다. 응답 중으로 본다(UXP 3절 "글자 표시와 시계", 영향지도 B-5) */
+  /** 새 응답을 글자 단위로 보이는 중이다. 응답 중으로 본다(UXP 3절 "글자 표시와 시계", 영향지도 B-5). 시간은 센다 */
   revealing: boolean;
   /** 연결이 끊겼다 */
   offline: boolean;
@@ -45,7 +48,12 @@ export type ClockGates = {
 };
 
 export function clockRunning(g: ClockGates): boolean {
-  return g.appActive && g.focused && !g.waiting && !g.revealing && !g.offline && !g.failed && !g.overlay && !g.tip && !g.blocked;
+  return g.appActive && g.focused && !g.offline && !g.failed && !g.overlay && !g.tip && !g.blocked;
+}
+
+/** 딴짓 판정을 세는가. 응답을 기다리거나 글자를 보이는 동안은 학습자가 할 일이 없어 세지 않는다 */
+export function quietCounts(g: ClockGates): boolean {
+  return clockRunning(g) && !g.waiting && !g.revealing;
 }
 
 /**
@@ -56,10 +64,10 @@ export type ClockState = { secs: number; quietMs: number; idle: boolean };
 
 export type TickResult = { state: ClockState; becameIdle: boolean; save: boolean };
 
-/** 1초. 딴짓 팝업이 뜨는 순간의 1초는 세지 않는다 */
-export function tick(s: ClockState, total: number, running: boolean, stepMs = 1000): TickResult {
+/** 1초. quiet가 거짓이면 시간만 세고 딴짓 판정은 늘리지 않는다. 딴짓 팝업이 뜨는 순간의 1초는 세지 않는다 */
+export function tick(s: ClockState, total: number, running: boolean, quiet = running, stepMs = 1000): TickResult {
   if (s.idle || !running || s.secs >= total) return { state: s, becameIdle: false, save: false };
-  const quietMs = s.quietMs + stepMs;
+  const quietMs = quiet ? s.quietMs + stepMs : s.quietMs;
   if (isIdle(0, quietMs)) return { state: { ...s, quietMs, idle: true }, becameIdle: true, save: true };
   const secs = Math.min(total, s.secs + 1);
   return { state: { secs, quietMs, idle: false }, becameIdle: false, save: secs % SAVE_EVERY === 0 || secs === total };

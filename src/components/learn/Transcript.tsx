@@ -17,7 +17,7 @@ export const lineText = (l: Line) => (l.kind === 'coach' && l.modal?.expression 
  * 회고, 목표 정하기, 반성문(coachSpeaks)에서는 코치가 대화 상대라 왼쪽 대사로 그린다.
  * 상대와 코치 줄을 길게 누르면 onLine(신고, 복사 시트). 신고할 수 있는 첫 줄 아래에 한 번 안내 말풍선을 띄운다.
  * target 줄은 글자 단위로 보인다. 처음 그릴 때 없던 상대, 코치 줄(isNew)은 페이드와 8px 올라옴으로 들어온다. 내 줄은 바로 보인다.
- * waiting이면 화자 이름 아래 점 3개. note는 그 옆 작은 글자(학습 시계 고지).
+ * waiting이면 화자 이름 아래 점 3개.
  * 응답이 오면 점 줄 자리에 새 줄이 바로 들어온다. 응답 줄이 waiting이 꺼지기 한 프레임 전에 먼저 와도 점 줄을 함께 그리지 않고,
  * 글자 단위로 보이는 줄(target)은 페이드 없이 그린다. 이름이 사라졌다 다시 나타나거나 대화가 위로 튀었다 내려오지 않게 한다(U9 M1).
  * 학습과 회고는 1초마다 다시 그려진다. 줄이 200개여도 시계 때문에 목록을 다시 그리지 않게 memo로 감싼다(UXP 6.3). 넘기는 함수는 고정한다.
@@ -27,7 +27,6 @@ export const Transcript = memo(function Transcript({
   partnerName,
   coachSpeaks,
   waiting,
-  note,
   target,
   isNew,
   onLine,
@@ -36,7 +35,6 @@ export const Transcript = memo(function Transcript({
   partnerName: string;
   coachSpeaks?: boolean;
   waiting?: boolean;
-  note?: string;
   target?: string | null;
   isNew?: (id: string) => boolean;
   onLine?: (line: Line) => void;
@@ -90,7 +88,7 @@ export const Transcript = memo(function Transcript({
   return (
     <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>
       {out}
-      {waiting && !answered ? <TypingLine who={coachSpeaks ? t.coach : partnerName} note={note} prev={prev} /> : null}
+      {waiting && !answered ? <TypingLine who={coachSpeaks ? t.coach : partnerName} prev={prev} /> : null}
       <View style={{ height: CHAT_GAP.same }} />
     </View>
   );

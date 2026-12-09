@@ -5,7 +5,7 @@ import { useInk } from '@/components/surface';
 import { TypingDots } from '@/components/TypingDots';
 import { DUR, EASE } from '@/lib/motion';
 import { useRevealCount } from '@/lib/useReveal';
-import { CHAT_GAP, F, T } from '@/lib/theme';
+import { CHAT_GAP, F } from '@/lib/theme';
 
 /**
  * 웹소설식 채팅 한 줄 (D안). 말풍선 없음.
@@ -69,9 +69,9 @@ export function ChatLine({
 }
 
 /**
- * 응답을 기다리는 동안 화자 이름 아래 점 3개(갭분석 F7, M9). note가 있으면 점 옆에 작은 회색 글자(학습 시계 규칙 고지).
+ * 응답을 기다리는 동안 화자 이름 아래 점 3개(갭분석 F7, M9).
  */
-export function TypingLine({ who, note, prev }: { who: string; note?: string; prev?: ChatSpeaker | null }) {
+export function TypingLine({ who, prev }: { who: string; prev?: ChatSpeaker | null }) {
   const { sub } = useInk();
   return (
     <View style={{ marginTop: chatGap(prev, 'partner'), gap: CHAT_GAP.same }}>
@@ -79,7 +79,6 @@ export function TypingLine({ who, note, prev }: { who: string; note?: string; pr
       {/* 대사 한 줄 높이(26)를 잡아 둔다. 한 줄 응답이 이 자리에 들어올 때 대화가 움직이지 않는다(U9 M1) */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: s.say.lineHeight }}>
         <TypingDots />
-        {note ? <Text style={[T.small, { color: sub, flexShrink: 1 }]}>{note}</Text> : null}
       </View>
     </View>
   );
