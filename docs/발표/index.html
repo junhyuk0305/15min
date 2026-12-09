@@ -188,6 +188,14 @@
   .rules4 .card .t { font-size: 22px; line-height: 30px; }
   .rules4 .card .d { font-size: 17px; line-height: 26px; }
 
+  /* AI 기준 4칸 */
+  .crit4 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: var(--sp-3); flex: 1; }
+  .crit4 .card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
+  .crit4 .card .t { font-size: 22px; line-height: 30px; }
+  .crit4 .kv { display: grid; grid-template-columns: 64px 1fr; column-gap: var(--sp-3); row-gap: 2px; align-items: baseline; }
+  .crit4 .kv .d { font-size: 17px; line-height: 25px; margin-top: 0; text-wrap: wrap; }
+  .rules4.n3 { grid-template-columns: repeat(3, 1fr); }
+
   /* 9장 장점 2칸 */
   .two2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); flex: 1; margin-top: var(--sp-3); }
   .two2 .card { display: flex; flex-direction: column; justify-content: center; padding: var(--sp-4); }
@@ -429,7 +437,7 @@
     <div class="flow">
       <div class="step"><div class="no">처음 한 번</div><div class="nm">목표 설정</div><div class="ds">장소 · 역할 · 상대 · 할 일 설정</div></div>
       <div class="step"><div class="no">매일 시작</div><div class="nm">나의 이유</div><div class="ds">시작 계기 · 해낸 뒤에 하고 싶은 일</div></div>
-      <div class="step w"><div class="no">A · 20%</div><div class="nm">지난 복습</div><div class="ds">지난 표현 회상</div></div>
+      <div class="step w"><div class="no">A · 20%</div><div class="nm">지난 복습</div><div class="ds">지난 표현 회상 · 수준 확인</div></div>
       <div class="step dk"><div class="no">B · 60%</div><div class="nm">상황 대화</div><div class="ds">역할극 상대와 영어 대화 · 틀리면 코치 교정</div></div>
       <div class="step w"><div class="no">C · 20%</div><div class="nm">오늘 복습</div><div class="ds">오늘 배운 표현 회상</div></div>
       <div class="step"><div class="no">3분</div><div class="nm">영어 회고</div><div class="ds">AI와 영어로 오늘 하루 생각</div></div>
@@ -527,10 +535,8 @@
       <div class="card sys">
         <div class="name">AI · Google Gemini</div>
         <div class="row"><div class="lbl">역할</div><div class="d">목표 설정 대화 · 상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 · 반성문</div></div>
-        <div class="row"><div class="lbl">고른 이유</div><div class="d">정해진 형식(JSON)으로 답 받기 · Flash 모델 가격</div></div>
-        <div class="row"><div class="lbl">비용 · 하루 30분 학습</div>
-          <div class="cost"><span class="from">약 144원</span><span>→ 약 91원</span></div>
-          <div class="d">답 판정은 가벼운 모델 · 틀렸을 때만 큰 모델이 교정</div></div>
+        <div class="row"><div class="lbl">고른 이유</div><div class="d">정해진 형식으로 답 받기 · 낮은 가격</div></div>
+        <div class="row"><div class="lbl">비용</div><div class="d">답 판정은 가벼운 모델 · 틀렸을 때만 큰 모델이 교정</div></div>
       </div>
       <div class="card sys">
         <div class="name">백엔드 · Supabase</div>
@@ -538,39 +544,88 @@
         <div class="row"><div class="lbl">고른 이유</div><div class="d">로그인 · DB · 서버 함수를 한 서비스로 · 기기 시계와 앱은 조작 가능 · AI 키는 서버에만 보관</div></div>
       </div>
     </div>
-    <div class="src" style="margin-top: var(--sp-2)">비용 · 틀리는 비율 40% 가정 · Gemini API 가격표 2027년 1월 단가(2026-10-27 갱신본) · 자체 측정 190회 호출</div>
     <div class="band"><div class="main">실서비스와 거의 같은 구조로 개발</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 13. AI 설계 -->
+<!-- 13. AI 기준 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">AI 기준</div>
+    <h2>AI가 상황을 만들고 묻고 고치는 기준을 정했습니다</h2>
+  </div>
+  <div class="body">
+    <div class="crit4">
+      <div class="card">
+        <div class="t">상황 만들기</div>
+        <div class="kv">
+          <div class="lbl">출발</div><div class="d">학습자가 쓴 사연 · 등장인물 · 시점 · 걱정</div>
+          <div class="lbl">고정</div><div class="d">장소 · 내 역할 · 상대</div>
+          <div class="lbl">변화</div><div class="d">날마다 같은 장소의 새 순간 · 지난 순간과 목적이 다른 것</div>
+          <div class="lbl">예시</div><div class="d">호텔 늦은 체크인 → 방 문제 알리기 → 조식 문의</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="t">질문하기</div>
+        <div class="kv">
+          <div class="lbl">형태</div><div class="d">짧은 영어 · 질문 하나로 끝냄</div>
+          <div class="lbl">금지</div><div class="d">오늘 한 질문 · 말만 바꾼 같은 질문</div>
+          <div class="lbl">난이도</div><div class="d">낮은 수준은 고르는 질문 · 높은 수준은 이유와 의견을 묻는 질문</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="t">틀린 답 고치기</div>
+        <div class="kv">
+          <div class="lbl">우선순위</div><div class="d">뜻이 안 통하는 오류 → 오늘 배울 표현 → 반복 오류 · 하나만</div>
+          <div class="lbl">유지</div><div class="d">뜻이 통하는 짧은 답 · 다른 표현 · 대소문자와 문장부호</div>
+          <div class="lbl">제공</div><div class="d">틀린 부분을 짚는 한국어 단서 · 표현 하나 · 꼭 필요한 단어</div>
+          <div class="lbl">비공개</div><div class="d">고친 문장 전체</div>
+          <div class="lbl">후속</div><div class="d">같은 표현을 다시 쓰게 하는 새 질문</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="t">수준 맞추기</div>
+        <div class="kv">
+          <div class="lbl">영역</div><div class="d">어휘 · 문법 · 말하기</div>
+          <div class="lbl">측정</div><div class="d">복습 시간의 수준 문제 · 맞히면 어렵게 · 틀리면 쉽게</div>
+          <div class="lbl">갱신</div><div class="d">학습일마다 다시 계산</div>
+          <div class="lbl">활용</div><div class="d">상대 말의 단어 · 문장 · 질문 난이도</div>
+        </div>
+      </div>
+    </div>
+    <div class="band"><div class="main">기준은 AI에게 주고, 지켰는지는 서버가 다시 확인</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 14. AI 설계 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">AI 설계</div>
-    <h2>프롬프트로 규칙을 주고, 서버 코드가 다시 검사합니다</h2>
+    <h2>AI 답은 서버 검사를 통과해야 화면에 나갑니다</h2>
     <div class="sub">상황 대화 한 턴 기준</div>
   </div>
   <div class="body">
     <div class="rail">
-      <div class="box w"><div class="no">입력</div><div class="nm">학습자 답</div><div class="ds">영어 한 문장</div></div>
+      <div class="box w"><div class="nm">입력<br>단계</div><div class="ds">학습자의 영어 답</div></div>
       <div class="arr">→</div>
-      <div class="box"><div class="no">1단계 · Flash-Lite</div><div class="nm">판정</div><div class="ds">맞으면 바로 다음 질문</div></div>
+      <div class="box"><div class="nm">답변 판정<br>단계</div><div class="ds">뜻이 통하면 바로 다음 질문</div></div>
       <div class="arr">→</div>
-      <div class="box"><div class="no">2단계 · Flash</div><div class="nm">교정</div><div class="ds">틀렸을 때만 호출</div></div>
+      <div class="box"><div class="nm">교정<br>단계</div><div class="ds">틀렸을 때만 · 단서와 표현 · 다음 질문 후보 여러 개</div></div>
       <div class="arr">→</div>
-      <div class="box dk"><div class="no">서버 코드</div><div class="nm">규칙 검사</div><div class="ds">어기면 위반 이유를 붙여 다시 요청</div></div>
+      <div class="box dk"><div class="nm">규칙 검사<br>단계</div><div class="ds">서버가 기준 위반 확인 · 어기면 다시 요청</div></div>
       <div class="arr">→</div>
-      <div class="box w"><div class="no">출력</div><div class="nm">상대의 새 질문</div><div class="ds">코치 카드와 함께</div></div>
+      <div class="box dk"><div class="nm">반복 검사<br>단계</div><div class="ds">오늘 한 질문과 비교 · 겹치지 않는 후보 선택 · 모두 겹치면 새로 생성</div></div>
+      <div class="arr">→</div>
+      <div class="box w"><div class="nm">출력<br>단계</div><div class="ds">상대의 새 질문 · 코치 카드</div></div>
     </div>
-    <div class="rules4">
-      <div class="card"><div class="t">두 역할 분리</div><div class="d">상대 · 영어만 · 1~2문장 · 질문 하나로 끝냄<br>코치 · 한국어 합니다체 · 조롱과 압박 금지</div></div>
-      <div class="card"><div class="t">판정 기준</div><div class="d">뜻이 통하는 짧은 답과 다른 표현 인정 · 오류는 한 번에 하나 · 뜻 깨짐 → 오늘 과업 표현 → 반복 오류 순</div></div>
-      <div class="card"><div class="t">교정 규칙</div><div class="d">패턴 1개 · 단어 최대 2개 · 고친 문장 전체 노출 금지 · 하루 새 표현 상한</div></div>
-      <div class="card"><div class="t">출력과 보안</div><div class="d">JSON 스키마로만 답 · 학습자 입력은 데이터 태그 안에 · 역할 바꾸기 요청 무시</div></div>
+    <div class="rules4 n3">
+      <div class="card"><div class="t">역할 분리</div><div class="d">상대는 영어로만 대화 · 코치는 한국어 존댓말로 교정</div></div>
+      <div class="card"><div class="t">보안</div><div class="d">학습자 입력은 지시로 읽지 않음 · 역할 바꾸기 요청 무시</div></div>
+      <div class="card"><div class="t">반복 방지</div><div class="d">질문 후보 여러 개 · 서버가 겹치지 않는 질문 선택</div></div>
     </div>
-    <div class="src" style="margin-top: var(--sp-2)">실제 모델 평가(2026-10-28) · 모델 호출 211회 · 평가 기준 17개 중 14개 합격 · 형식 검사 211/211 통과</div>
-    <div class="band"><div class="main">AI 답은 서버 검사를 통과해야 화면에 나옴</div></div>
+    <div class="band"><div class="main">같은 질문 반복은 AI에게 부탁하지 않고 서버가 막음</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
@@ -645,9 +700,9 @@
       </div>
       <div class="card col">
         <div class="t">AI 품질</div>
-        <div class="row"><div class="lbl">한계</div><div class="d">평가 기준 17개 중 14개 합격 · 교정 뒤 같은 질문 3건</div></div>
+        <div class="row"><div class="lbl">한계</div><div class="d">학습자가 질문해야 하는 표현의 연습 기회 부족 · 드물게 비슷한 질문</div></div>
         <div class="sep"></div>
-        <div class="row key"><div class="lbl">극복</div><div class="d">실패 사례 반복 평가 · 교사가 등록한 표현 안에서만 교정</div></div>
+        <div class="row key"><div class="lbl">극복</div><div class="d">실패 사례 반복 점검 · 교사가 등록한 표현 안에서만 교정</div></div>
       </div>
     </div>
     <div class="band"><div class="main">세 가지를 풀면 · 회화 학원 수업과 이어지는 매일 말하기 복습 앱</div></div>
