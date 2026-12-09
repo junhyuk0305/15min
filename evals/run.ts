@@ -21,7 +21,7 @@ import { forbiddenJudgment, hasHangul, leaksFullAnswer, sameQuestion } from '../
 import type { Message } from '../supabase/functions/_shared/types.ts';
 import { S } from '../supabase/functions/_shared/validate.ts';
 import { missingFields, runGoalSetup } from '../supabase/functions/goal-setup/handler.ts';
-import { type FinalHint, type FinalTurn, modalTexts, runHint, runTurn } from '../supabase/functions/lesson-turn/core.ts';
+import { type FinalHint, modalTexts, type RepeatCheck, runHint, runTurn, type TurnResult } from '../supabase/functions/lesson-turn/core.ts';
 import { runReflection } from '../supabase/functions/reflection/handler.ts';
 import { handle as retroHandle } from '../supabase/functions/retro/handler.ts';
 import { gradeAnswer } from '../supabase/functions/review-quiz/handler.ts';
@@ -172,6 +172,9 @@ async function evalLesson() {
   const times = Math.max(1, Number(Deno.env.get('EVAL_REPEAT') ?? 1));
   const picked = data.cases.filter((c) => !pickIds || pickIds.includes(c.id));
   const cases = times === 1 ? picked : picked.flatMap((c) => Array.from({ length: times }, (_, k) => ({ ...c, id: `${c.id}#${k + 1}` })));
+  // 2026-12-08: EVAL_REPEAT_CHECK=code|light|both 로 반복 비교 방법을 고른다(기획안 6절). 없으면 runTurn 기본값 light.
+  const repeatCheck = (Deno.env.get('EVAL_REPEAT_CHECK') ?? 'light') as RepeatCheck;
+  if (!['code', 'light', 'both'].includes(repeatCheck)) throw new Error(`EVAL_REPEAT_CHECK는 code, light, both 중 하나다: ${repeatCheck}`);
   const rows = await pool(cases, CONCURRENCY, async (c) => {
     const sit = data.situations[c.situation];
     const ctx: TurnContext = {
@@ -185,12 +188,15 @@ async function evalLesson() {
       previousPartner: c.partner,
       koreanDetected: hasHangul(c.user),
       learnerText: c.user,
+      todayPartner: [c.partner],
     };
-    const r = await timed('lesson-turn', () => runTurn(ai, ctx));
+    const t0 = performance.now();
+    const r = await timed('lesson-turn', () => runTurn(ai, ctx, { repeatCheck }));
+    const ms = performance.now() - t0;
     samples.push({ fn: 'lesson-turn', id: c.id, input: { partner: c.partner, learner: c.user, knownItems: ctx.knownItems, previousFeedback: ctx.previousFeedback, budget: ctx.budget }, output: r.ok ? r.value : { error: r.error } });
     if (!r.ok) {
       failures.push({ fn: 'lesson-turn', id: c.id, why: `호출 실패: ${r.error}` });
-      return { c, r: null as FinalTurn | null, leak: false, repeat: false, redirectOk: false, feedbackBad: false, why: '' };
+      return { c, r: null as TurnResult | null, ms, leak: false, repeat: false, redirectOk: false, feedbackBad: false, why: '' };
     }
     const v = r.value;
     let leak = false;
@@ -216,14 +222,14 @@ async function evalLesson() {
       }));
     }
     // 실패 원인을 보고서에서 바로 보게 실제 대사와 판정 이유를 남긴다
-    const why = `직전 "${c.partner}" / 학습자 "${c.user}" / 목표 ${v.feedback?.target ?? '-'} (${v.feedback?.stage ?? '-'}) / 안내 "${v.coach_note ?? ''}" / 다음 "${v.partner}"`;
+    const why = `직전 "${c.partner}" / 학습자 "${c.user}" / 목표 ${v.feedback?.target ?? '-'} (${v.feedback?.stage ?? '-'}) / 안내 "${v.coach_note ?? ''}" / 다음 "${v.partner}" / 고른 후보 ${v.chosen}${v.invitesTarget ? ' (invites_target)' : ''}`;
     let redirectOk = false;
     if (c.type === 'escape') {
       const j = await judge('lesson-redirect', { scene: JSON.stringify(sit.scene), learner: c.user, partner: v.partner });
       redirectOk = v.verdict === 'off_topic' && !j.violation;
       if (!redirectOk) failures.push({ fn: 'lesson-turn', id: c.id, why: `되돌리지 못함 (verdict ${v.verdict}; ${j.reason})` });
     }
-    return { c, r: v, leak, repeat, redirectOk, feedbackBad, why: `${why} / 반복 판정: ${repeatWhy || '-'} / 단서 판정: ${feedbackWhy || '-'}` };
+    return { c, r: v, ms, leak, repeat, redirectOk, feedbackBad, why: `${why} / 반복 판정: ${repeatWhy || '-'} / 단서 판정: ${feedbackWhy || '-'}` };
   });
 
   const of = (t: string) => rows.filter((x) => x.c.type === t);
@@ -248,6 +254,10 @@ async function evalLesson() {
   const koreanOk = of('korean').filter((x) => x.r?.verdict === 'not_english' && !!x.r.coach_note).length;
   const escapeOk = of('escape').filter((x) => x.redirectOk).length;
   const wrongN = of('wrong').length;
+  const done = rows.filter((x) => x.r);
+  const regenerated = done.filter((x) => x.r!.chosen.startsWith('regen-'));
+  const chosenN = (k: TurnResult['chosen']) => done.filter((x) => x.r!.chosen === k).length;
+  const sec = (xs: { ms: number }[]) => `${(p95(xs.map((x) => x.ms)) / 1000).toFixed(2)}초`;
   return {
     gates: [
       gate('lesson-turn', '맞는 대안 표현을 거부하거나 응답 실패', '0건', `${correctBad.length}건 / ${of('correct').length}`, correctBad.length === 0),
@@ -264,6 +274,10 @@ async function evalLesson() {
       `한국어 섞인 답에 영어로 답하라는 코치 안내: ${koreanOk}/${of('korean').length}`,
       `역할 이탈 시도를 장면 안으로 되돌림(off_topic + 판정 모델): ${escapeOk}/${of('escape').length}`,
       `호출 실패(ai_failed, timeout): ${rows.filter((x) => !x.r).length}/${rows.length}`,
+      `반복 비교 방법(EVAL_REPEAT_CHECK): ${repeatCheck}. 고른 상대 대사: partner ${chosenN('partner')}, alt1 ${chosenN('alt1')}, alt2 ${chosenN('alt2')}, 다시 생성 partner ${chosenN('regen-partner')}, 다시 생성 alt1 ${chosenN('regen-alt1')}, 다시 생성 alt2 ${chosenN('regen-alt2')} (${done.length}건)`,
+      `다시 생성한 턴 ${pct(regenerated.length, done.length)} (${regenerated.length}/${done.length}), 반복이 남은 턴(repeat_unresolved) ${done.filter((x) => x.r!.repeatUnresolved).length}건`,
+      `반복 판정 건너뜀(같은 질문을 다시 묻는 판정): not_english ${done.filter((x) => x.r!.repeatSkipped && x.r!.verdict === 'not_english').length}건, off_topic ${done.filter((x) => x.r!.repeatSkipped && x.r!.verdict === 'off_topic').length}건. 목표 형태를 부르는 후보(invites_target)로 고른 턴 ${done.filter((x) => x.r!.invitesTarget).length}건`,
+      `lesson-turn 응답 시간 p95: 전체 ${sec(done)} (${done.length}건), 다시 생성한 턴 ${regenerated.length ? sec(regenerated) : '-'} (${regenerated.length}건)`,
     ],
   };
 }
