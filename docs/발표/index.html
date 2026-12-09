@@ -9,8 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;800&family=Noto+Serif+KR:wght@400;900&display=swap" rel="stylesheet">
 <script src="qrcode.js"></script>
 <script>
-  // 체험 링크. 배포한 뒤 이 한 줄만 바꾸면 1장과 10장의 QR과 주소가 함께 바뀐다
-  const APP_URL = '';
+  // 체험 링크. 이 한 줄만 바꾸면 1장과 17장의 QR과 주소가 함께 바뀐다
+  const APP_URL = 'https://graego.expo.app';
 </script>
 <style>
   /* 색과 글꼴은 앱 디자인 시스템(src/lib/theme.ts)을 따른다. 간격은 앱 간격 단계 S(4·8·16·24·32·48)만 쓴다 */
@@ -44,6 +44,7 @@
   .band { flex-shrink: 0; margin-top: var(--sp-4); background: var(--ink); color: var(--on-ink); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }
   .band .main { font-size: 22px; line-height: 32px; font-weight: 800; white-space: nowrap; }
   .band-gap { margin-top: var(--sp-4); }
+  .band.red { background: var(--red); }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-xl); padding: var(--sp-3) var(--sp-4); }
   .card .t { font-size: 24px; line-height: 32px; font-weight: 800; }
@@ -72,7 +73,7 @@
   .stat .num { font-family: var(--serif); font-weight: 900; font-size: 56px; line-height: 64px; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
   .stat .cap { font-size: 20px; line-height: 28px; font-weight: 800; margin-top: var(--sp-2); }
   .stat .src { margin-top: var(--sp-2); }
-  .aim { margin-top: var(--sp-3); display: flex; align-items: baseline; gap: var(--sp-4); padding: var(--sp-4); }
+  .aim { margin-top: var(--sp-3); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-4); row-gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); }
   .aim .big { font-size: 26px; line-height: 34px; font-weight: 800; }
 
   /* 3장 */
@@ -130,6 +131,114 @@
   .steps .n { font-family: var(--serif); font-weight: 900; font-size: 28px; line-height: 32px; flex-shrink: 0; width: var(--sp-5); }
   .steps .x { font-size: 20px; line-height: 28px; font-weight: 800; }
   .steps .y { font-size: 16px; line-height: 24px; }
+
+  /* 1장 머리 */
+  .brand-row { display: flex; align-items: baseline; gap: var(--sp-4); }
+  .quote { font-family: var(--serif); font-size: 22px; line-height: 30px; }
+  .cover .chips { margin-top: var(--sp-3); }
+  .cover .cells { margin-top: var(--sp-3); }
+  .cell.wide { grid-column: 1 / -1; }
+
+  /* 2장 숫자 4칸 */
+  .stats4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); flex: 1; }
+  .stats4 .stat { padding: var(--sp-3) var(--sp-4); }
+  .stats4 .num { font-size: 48px; line-height: 56px; margin-top: var(--sp-1); }
+  .stats4 .cap { font-size: 18px; line-height: 26px; }
+  .stats4 .sm { font-size: 16px; line-height: 24px; margin-top: var(--sp-1); }
+  .stats4.lg .num { font-size: 72px; line-height: 80px; margin-top: var(--sp-2); }
+  .stats4.lg { flex: none; margin: auto 0; }
+  .stats4.lg .stat { justify-content: flex-start; padding: var(--sp-5) var(--sp-4); }
+  .stats4.lg .cap { font-size: 22px; line-height: 30px; margin-top: var(--sp-3); min-height: 60px; }
+  .stats4.lg .sm { font-size: 18px; line-height: 27px; }
+  .stats4.lg .src { margin-top: var(--sp-3); }
+  .aim .quote-big { font-family: var(--serif); font-weight: 900; font-size: 26px; line-height: 34px; }
+  .aim .sm { font-size: 16px; line-height: 24px; }
+
+  /* 5장 학습 설계 3열 · 7장 원칙 · 10장 한계 */
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); flex: 1; }
+  .col { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+  .col .t { font-size: 26px; line-height: 34px; font-weight: 800; }
+  .col .row .d { font-size: 18px; line-height: 27px; }
+  .col .row.key .d { font-size: 20px; line-height: 28px; font-weight: 800; }
+  .col .sep { border-top: 1px solid var(--line); }
+
+  /* 흐름 칸 (7장 AI 흐름 · 8장 단계 · 9장 활용) */
+  .rail { display: flex; align-items: stretch; gap: var(--sp-2); }
+  .rail .arr { align-self: center; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+  .rail .box { flex: 1; border-radius: var(--r-xl); border: 1px solid var(--line); background: var(--card); padding: var(--sp-3); display: flex; flex-direction: column; }
+  .rail .box.dk { background: var(--d-bg); border-color: var(--d-bg); color: var(--d-ink); }
+  .rail .box.w { background: var(--white); }
+  .rail .no { font-size: 14px; font-weight: 800; letter-spacing: 0.5px; }
+  .rail .nm { font-size: 22px; line-height: 30px; font-weight: 800; margin-top: var(--sp-1); }
+  .rail .ds { font-size: 17px; line-height: 26px; margin-top: var(--sp-2); }
+  .rail.tall { flex: none; margin: auto 0; }
+  .rail.tall .box { min-height: 300px; }
+  .rail.tall .nm { font-size: 24px; line-height: 32px; }
+  .rail.tall .box { padding: var(--sp-4) var(--sp-3); }
+  .rail.tall .ds { font-size: 20px; line-height: 34px; margin-top: var(--sp-3); white-space: nowrap; }
+  .cols3.lim .col .t { font-size: 30px; line-height: 38px; }
+  .cols3.lim .col .row .d { font-size: 20px; line-height: 30px; }
+  .cols3.lim .col .row.key .d { font-size: 22px; line-height: 32px; }
+  .keep { margin-top: var(--sp-3); display: flex; align-items: baseline; gap: var(--sp-3); }
+  .keep .d { font-size: 18px; line-height: 27px; }
+
+  /* 7장 원칙 4칸 */
+  .rules4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3); flex: 1; margin-top: var(--sp-3); }
+  .rules4 .card { display: flex; flex-direction: column; padding: var(--sp-3) var(--sp-4); }
+  .rules4 .card .t { font-size: 22px; line-height: 30px; }
+  .rules4 .card .d { font-size: 17px; line-height: 26px; }
+
+  /* 9장 장점 2칸 */
+  .two2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); flex: 1; margin-top: var(--sp-3); }
+  .two2 .card { display: flex; flex-direction: column; justify-content: center; padding: var(--sp-4); }
+  .two2 .card .t { font-size: 28px; line-height: 36px; }
+  .two2 .card .d { font-size: 20px; line-height: 30px; margin-top: var(--sp-3); }
+  /* 2~7장 · 중간 발표에서 가져온 장 */
+  .m-vs { display: flex; align-items: stretch; gap: var(--sp-3); }
+  .m-vs .arr { align-self: center; font-size: 24px; font-weight: 800; }
+  .m-eq { flex: 1; padding: var(--sp-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-5); min-height: 232px; justify-content: center; }
+  .m-big { font-family: var(--serif); font-weight: 900; font-size: 72px; line-height: 80px; letter-spacing: -1.5px; }
+  .m-x { color: var(--red); text-decoration-thickness: 6px; }
+  .m-me { margin-top: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-2); }
+  .m-me .quote { font-size: 30px; line-height: 40px; }
+  .m-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); flex: 1; }
+  .m-cause { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-3); padding: var(--sp-5); }
+  .m-hero { font-family: var(--serif); font-weight: 900; font-size: 88px; line-height: 96px; letter-spacing: -2px; }
+  .m-q { font-family: var(--serif); font-size: 44px; line-height: 58px; }
+  .m-cap { font-size: 22px; line-height: 32px; font-weight: 800; }
+  .m-sm { font-size: 18px; line-height: 27px; }
+  .m-rows { display: flex; flex-direction: column; justify-content: center; flex: 1; }
+  .m-row { display: grid; grid-template-columns: 160px 420px 1fr auto; align-items: center; gap: var(--sp-4); padding: var(--sp-5) 0; border-top: 1px solid var(--line); }
+  .m-row:last-child { border-bottom: 1px solid var(--line); }
+  .m-row .k { font-size: 26px; line-height: 34px; font-weight: 800; }
+  .m-row .v { font-size: 22px; line-height: 32px; }
+  .m-row.weak .k, .m-row.weak .v { color: var(--red); font-weight: 800; }
+  .m-meter { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  .m-meter i { display: block; height: 100%; background: var(--ink); border-radius: 6px; }
+  .m-row.weak .m-meter i { background: var(--red); }
+  .m-goal { min-height: 260px; }
+  .m-why { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4); }
+  .m-why-t { font-size: 28px; line-height: 36px; font-weight: 800; }
+  .m-why .m-sm { margin-left: auto; }
+  .m-so { font-size: 18px; line-height: 27px; font-weight: 800; padding: var(--sp-2) 0; text-align: center; }
+  .m-first { flex: 0 0 420px; padding: var(--sp-4); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-3); }
+  .m-big2 { font-family: var(--serif); font-weight: 900; font-size: 44px; line-height: 54px; letter-spacing: -1px; }
+  .m-target { flex: 1; background: var(--ink); border-color: var(--ink); color: var(--on-ink); padding: var(--sp-4); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--sp-4); }
+  .m-tag-w { display: inline-block; font-size: 16px; line-height: 26px; font-weight: 800; padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--white); color: var(--ink); }
+  .m-q2 { font-family: var(--serif); font-size: 38px; line-height: 54px; }
+  .m-q2 b { font-family: var(--sans); font-weight: 800; }
+  .m-note { margin-top: var(--sp-5); font-size: 22px; line-height: 32px; }
+  .m-note b { font-weight: 800; }
+  .m-app { display: flex; gap: var(--sp-5); flex: 1; min-height: 0; }
+  .m-core { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); }
+  .m-line { flex: 1; display: grid; grid-template-columns: 160px 1fr; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); }
+  .m-word { font-family: var(--serif); font-weight: 900; font-size: 56px; line-height: 64px; letter-spacing: -1px; }
+  .m-pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+  .m-pills span { border: 1.5px solid var(--line); border-radius: 999px; padding: var(--sp-1) var(--sp-3); font-size: 16px; line-height: 24px; font-weight: 800; }
+  .m-dk { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+  .m-icon { margin-top: var(--sp-1); width: 56px; height: 56px; border-radius: var(--r-lg); background: var(--card); color: var(--ink); font-family: var(--serif); font-weight: 900; font-size: 32px; display: flex; align-items: center; justify-content: center; }
+  .m-q3 { font-family: var(--serif); font-size: 32px; line-height: 42px; }
+  .m-phone { height: 100%; width: auto; border: 6px solid var(--ink); border-radius: 30px; display: block; flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -139,16 +248,20 @@
 <section class="slide on">
   <div class="cover">
     <div class="cover-l">
-      <div class="kicker">최종 발표 · 영어 학습 앱</div>
-      <div class="brand">그래고</div>
-      <div class="tag">안 하면 끝까지 연락하는 영어 습관 앱</div>
+      <div class="kicker">최종 발표 · 에듀테크 앱</div>
+      <div class="brand-row"><div class="brand">그래고</div><div class="quote">"그래, 고. 한번 해보자"</div></div>
+      <div class="tag">상황 기반 강제학습 앱</div>
+      <div class="chips">
+        <div class="chip">매일 10~30분</div>
+        <div class="chip">학습 상황 대화</div>
+        <div class="chip">AI 코치</div>
+      </div>
       <div class="cells">
-        <div class="cell"><div class="lbl">대상과 문제</div><div class="v">수능 뒤 영어를 놓은 성인 · 단어는 알지만 말이 안 나옴 · 며칠 만에 멈춤</div></div>
-        <div class="cell"><div class="lbl">학습 흐름</div><div class="v">나의 이유 → A 복습 → B 상황 대화 → C 오늘 복습 → 3분 영어 회고</div></div>
+        <div class="cell"><div class="lbl">대상과 문제</div><div class="v">수능 뒤 영어를 놓은 성인 · 읽을 수는 있지만 말이 안 나옴 · 며칠 만에 멈춤</div></div>
+        <div class="cell"><div class="lbl">학습 흐름</div><div class="v">지난 복습 → 상황 대화 → 오늘 복습 → 3분 영어 회고</div></div>
         <div class="cell"><div class="lbl">AI · Gemini</div><div class="v">상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 대화</div></div>
         <div class="cell"><div class="lbl">백엔드 · Supabase</div><div class="v">학습 시간 서버 확인 · 포기와 정지 판정</div></div>
-        <div class="cell"><div class="lbl">권장 기기</div><div class="v">휴대폰 브라우저 · 노트북 가능</div></div>
-        <div class="cell"><div class="lbl">작동하는 것</div><div class="v">목표 설정 대화 · 하루 학습 · 회고 · 기록 · 포기 · 웹판 알림 제외</div></div>
+        <div class="cell wide"><div class="lbl">작동하는 것</div><div class="v">목표 설정 대화 · 하루 학습 · 회고 · 기록 · 포기</div></div>
       </div>
     </div>
     <div class="qr-panel">
@@ -157,40 +270,154 @@
       <div class="qr-cap">휴대폰 카메라로 접속</div>
     </div>
   </div>
-  <div class="band band-gap"><div class="main">이메일 없이 체험 번호 1~100 입력 → 바로 입장</div></div>
+  <div class="band band-gap"><div class="main">체험 번호 1~100 중 아무 번호로 바로 입장</div></div>
+  <div class="foot"><span>컴퓨터정보공학부 202021175 장준혁</span><span class="snum"></span></div>
+</section>
+
+<!-- 2. 출발점 (중간 발표 2장) -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">대상과 문제 · 출발점</div>
+    <h2>수업을 들어도 영어 공부는 하지 못했습니다</h2>
+  </div>
+  <div class="body">
+    <div class="m-vs">
+      <div class="card m-eq"><span class="tag-keep">기대</span><div class="m-big">영어 + 개발</div></div>
+      <div class="arr">→</div>
+      <div class="card m-eq"><span class="tag-del">실제</span><div class="m-big"><s class="m-x">영어</s> + 개발</div></div>
+    </div>
+    <div class="m-me">
+      <div class="lbl">나</div>
+      <div class="quote">"고등학교 이후로 영어 공부에 손을 댄 적이 없습니다."</div>
+    </div>
+  </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 2. 대상과 목적 -->
+<!-- 3. 원인 (중간 발표 3장) -->
 <section class="slide">
   <div class="head">
-    <div class="kicker">대상과 목적</div>
-    <h2>영어를 포기하는 이유는 방법보다 꾸준함입니다</h2>
-    <div class="sub">대상 · 수능 뒤 영어를 놓은 성인 가짜 초보 · 만 18세 이상</div>
+    <div class="kicker">대상과 문제 · 원인</div>
+    <h2>바쁨과 의지 부족이 겹쳤습니다</h2>
   </div>
   <div class="body">
-    <div class="stats">
+    <div class="m-two">
+      <div class="card m-cause">
+        <span class="tag-chg">현실</span>
+        <div class="lbl">현실적인 바쁨</div>
+        <div class="m-hero">10~12시간</div>
+        <div class="m-cap">하루 근무 · 주말 1일 근무</div>
+        <div class="m-sm">창업 중 · 공부할 시간 자체가 부족</div>
+      </div>
+      <div class="card m-cause">
+        <span class="tag-chg">마음</span>
+        <div class="lbl">심리적인 나약함</div>
+        <div class="m-q">"오늘 열심히<br>살았으니까"</div>
+        <div class="m-cap">→ 유튜브 · 잠</div>
+        <div class="m-sm">생각은 하지만 실행으로 옮기지 못함</div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 4. 대상 · 현황 (중간 발표 4장) -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">대상과 문제 · 현황</div>
+    <h2>직장인 대부분이 같은 문제를 겪습니다</h2>
+    <div class="sub">대상 · 읽을 수는 있지만 말이 나오지 않는 성인 · 만 18세 이상</div>
+  </div>
+  <div class="body">
+    <div class="stats4 lg">
       <div class="card stat">
-        <div class="num">71.6% → 12.6%</div>
-        <div class="cap">영어 학습이 필요하다는 성인 → 실제 학습자</div>
+        <div class="lbl">근무 시간</div>
+        <div class="num">8시간</div>
+        <div class="cap">근로자 하루 평균</div>
+        <div class="sm">월 165.5시간 ÷ 20.6일</div>
+        <div class="src">고용노동부 사업체노동력조사(2025.4)</div>
+      </div>
+      <div class="card stat">
+        <div class="lbl">학습 공백</div>
+        <div class="num">12.6%</div>
+        <div class="cap">실제로 영어를 배우는 성인</div>
+        <div class="sm">필요하다는 응답은 71.6%</div>
         <div class="src">엠브레인 트렌드모니터(2022)</div>
       </div>
       <div class="card stat">
-        <div class="num">52% · 36.6%</div>
-        <div class="cap">영어 포기 원인 · 목표 의식과 동기 부재 · 중도 포기</div>
+        <div class="lbl">바쁨</div>
+        <div class="num">46%</div>
+        <div class="cap">공부를 못 하는 이유 1위</div>
+        <div class="sm">"업무로 바쁘다"</div>
+        <div class="src">YBM시사닷컴(2014) · 직장인 683명</div>
+      </div>
+      <div class="card stat">
+        <div class="lbl">의지</div>
+        <div class="num">52%</div>
+        <div class="cap">영어를 포기한 원인</div>
+        <div class="sm">목표 의식과 동기 부재</div>
         <div class="src">스피킹맥스(2023)</div>
       </div>
     </div>
-    <div class="card aim">
-      <div class="lbl">학습 목적</div>
-      <div class="big">상황에서 하고 싶은 말이 영어로 바로 떠오르게</div>
-    </div>
-    <div class="band"><div class="main">앱에서 매일 한 학습만 인정</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 3. 학습 흐름 -->
+<!-- 5. 자가 진단 (중간 발표 5장) -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">대상과 문제 · 자가 진단</div>
+    <h2>읽을 수는 있지만 말이 나오지 않습니다</h2>
+  </div>
+  <div class="body">
+    <div class="m-rows">
+      <div class="m-row"><div class="k">리딩</div><div class="m-meter"><i style="width: 100%"></i></div><div class="v">단어만 알면 대부분 읽음</div><div></div></div>
+      <div class="m-row"><div class="k">리스닝</div><div class="m-meter"><i style="width: 62%"></i></div><div class="v">일상 회화는 어느 정도 이해</div><div></div></div>
+      <div class="m-row weak"><div class="k">스피킹</div><div class="m-meter"><i style="width: 18%"></i></div><div class="v">짧은 단어 몇 개 나열</div><div><span class="tag-del">가장 약함</span></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 6. 목적 (중간 발표 6장) -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">목적</div>
+    <h2>목표는 실제 상황에서 통하는 영어입니다</h2>
+  </div>
+  <div class="body">
+    <div class="card m-why"><span class="tag-del">원인</span><div class="m-why-t">말이 안 나오는 이유는 뭘 말할지 모르기 때문</div><div class="m-sm">발음을 못해서 생기는 문제는 아님</div></div>
+    <div class="m-so">↓ 그래서</div>
+    <div class="m-vs m-goal">
+      <div class="card m-first"><span class="tag-keep">먼저</span><div class="m-big2">영어로<br>생각하는 힘</div><div class="m-sm">하고 싶은 말이 영어로 바로 떠오르도록</div></div>
+      <div class="arr">→</div>
+      <div class="card m-target"><span class="m-tag-w">목표</span><div class="m-q2">"상대의 말을 알아듣고,<br>내 상황에서 <b>하고 싶은 말</b>을 한다."</div></div>
+    </div>
+    <div class="m-note">좋은 발음 · 유창함보다 <b>알아듣기 · 말하기</b></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 7. 그래고 (중간 발표 7장) -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">그래고</div>
+    <h2>상황 기반 강제학습 앱, 그래고</h2>
+  </div>
+  <div class="body">
+    <div class="m-app">
+      <div class="m-core">
+        <div class="card m-line"><div class="m-left"><div class="lbl">핵심 1</div><div class="m-word">매일</div></div><div><div class="m-cap">하루 10~30분, 정해진 시각에</div><div class="m-pills"><span>주 5일 이상</span><span>시각 1분 단위</span><span>건너뛰기는 쿠폰</span></div></div></div>
+        <div class="card m-line"><div class="m-left"><div class="lbl">핵심 2</div><div class="m-word">상황</div></div><div><div class="m-cap">내가 처한 상황의 표현만</div><div class="m-pills"><span>장소</span><span>상대</span><span>내 역할</span><span>할 일</span></div></div></div>
+        <div class="card m-line m-dk"><div class="m-left"><div class="lbl">이름</div><div class="m-icon">고</div></div><div class="m-q3">"그래, 고. 한번 해보자"</div></div>
+      </div>
+      <img class="m-phone" src="img/07-home-late.jpg" alt="약속 시각을 넘긴 홈 화면">
+    </div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 8. 학습 흐름 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">학습 흐름</div>
@@ -200,24 +427,20 @@
   <div class="body">
     <div class="flow-wrap">
     <div class="flow">
-      <div class="step"><div class="no">처음 한 번</div><div class="nm">목표 설정</div><div class="ds">코치와 채팅 · 장소 · 내 역할 · 상대 · 해결할 일</div></div>
-      <div class="step"><div class="no">매일 시작</div><div class="nm">나의 이유</div><div class="ds">시작한 계기 · 해낸 뒤 하고 싶은 일 · 매일 새 문장</div></div>
-      <div class="step w"><div class="no">A · 20%</div><div class="nm">지난 복습</div><div class="ds">지난 표현 회상 · 1·3·7·14 학습일 간격</div></div>
+      <div class="step"><div class="no">처음 한 번</div><div class="nm">목표 설정</div><div class="ds">장소 · 역할 · 상대 · 할 일 설정</div></div>
+      <div class="step"><div class="no">매일 시작</div><div class="nm">나의 이유</div><div class="ds">시작 계기 · 해낸 뒤에 하고 싶은 일</div></div>
+      <div class="step w"><div class="no">A · 20%</div><div class="nm">지난 복습</div><div class="ds">지난 표현 회상</div></div>
       <div class="step dk"><div class="no">B · 60%</div><div class="nm">상황 대화</div><div class="ds">역할극 상대와 영어 대화 · 틀리면 코치 교정</div></div>
-      <div class="step w"><div class="no">C · 20%</div><div class="nm">오늘 복습</div><div class="ds">오늘 배운 표현 회상 · 새 상황 질문</div></div>
-      <div class="step"><div class="no">3분</div><div class="nm">영어 회고</div><div class="ds">AI와 영어로 오늘 배운 것과 하루 생각</div></div>
-    </div>
-    <div class="chips">
-      <div class="chip">화면이 켜져 있을 때만 시간 감소</div>
-      <div class="chip">2분 무입력 → 딴짓 팝업</div>
+      <div class="step w"><div class="no">C · 20%</div><div class="nm">오늘 복습</div><div class="ds">오늘 배운 표현 회상</div></div>
+      <div class="step"><div class="no">3분</div><div class="nm">영어 회고</div><div class="ds">AI와 영어로 오늘 하루 생각</div></div>
     </div>
     </div>
-    <div class="band"><div class="main">약속 시각에 안 오면 1분마다 알림 · 최대 60회</div></div>
+    <div class="band red"><div class="main">정한 시각에 시작하지 않으면 1분마다 알림 · 최대 60회</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 4. 시연 -->
+<!-- 9. 시연 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">시연</div>
@@ -234,120 +457,205 @@
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 5. 교수·학습 설계 연결 -->
+<!-- 10. 교수·학습 설계 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">교수·학습 설계</div>
-    <h2>기능마다 학습 원리 하나를 맡깁니다</h2>
+    <h2>핵심 기능 세 가지에 학습 원리를 하나씩 둡니다</h2>
   </div>
   <div class="body">
-    <div class="tbl"><table>
-      <thead><tr><th>기능</th><th>학습 원리</th><th>화면에서 하는 일</th></tr></thead>
-      <tbody>
-        <tr><td class="k">상황·역할 고정</td><td>과업 중심 학습</td><td>같은 카페 안에서 주문 → 옵션 → 품절 대안 → 주문 변경</td></tr>
-        <tr><td class="k">교정 뒤 새 질문</td><td>도움 후 적용</td><td>같은 질문 반복 없음 · 배운 표현으로 새 문장 작성</td></tr>
-        <tr><td class="k">코치 모달</td><td>학습량 제한</td><td>표현 1개 · 단어 최대 2개</td></tr>
-        <tr><td class="k">A·C 복습</td><td>인출 연습 · 간격 반복</td><td>정답을 가린 채 먼저 답하기 · 1·3·7·14 학습일</td></tr>
-        <tr><td class="k">3분 영어 회고</td><td>자기 점검</td><td>오늘 배운 것을 영어로 다시 말하기</td></tr>
-      </tbody>
-    </table></div>
-    <div class="band"><div class="main">짧아도 뜻이 통하는 답은 정답</div></div>
+    <div class="cols3">
+      <div class="card col">
+        <div class="t">상황 대화</div>
+        <div class="row"><div class="lbl">학습 원리</div><div class="d">과업 중심 언어 학습(TBLT)</div></div>
+        <div class="row key"><div class="lbl">학습 목표</div><div class="d">내가 쓸 장면에서 할 일을 영어로 끝까지 해냄</div></div>
+        <div class="sep"></div>
+        <div class="row"><div class="lbl">서비스에서 하는 일</div><div class="d">목표 대화로 장소 · 내 역할 · 상대 · 할 일 설정 · 같은 카페 안에서 주문 → 옵션 → 품절 대안 → 주문 변경</div></div>
+      </div>
+      <div class="card col">
+        <div class="t">코치 교정 뒤 새 질문</div>
+        <div class="row"><div class="lbl">학습 원리</div><div class="d">스캐폴딩 · 산출 가설</div></div>
+        <div class="row key"><div class="lbl">학습 목표</div><div class="d">도움받은 표현을 바로 내 문장으로 다시 씀</div></div>
+        <div class="sep"></div>
+        <div class="row"><div class="lbl">서비스에서 하는 일</div><div class="d">틀리면 표현 1개 · 단어 최대 2개만 제시 · 같은 질문 없이 새 질문 · 같은 표현을 또 틀리면 단서만</div></div>
+      </div>
+      <div class="card col">
+        <div class="t">지난 복습 · 오늘 복습</div>
+        <div class="row"><div class="lbl">학습 원리</div><div class="d">인출 연습 · 간격 반복</div></div>
+        <div class="row key"><div class="lbl">학습 목표</div><div class="d">배운 표현을 다른 날 도움 없이 떠올림</div></div>
+        <div class="sep"></div>
+        <div class="row"><div class="lbl">서비스에서 하는 일</div><div class="d">정답을 가린 채 먼저 답하기 · 1·3·7·14 학습일 간격 · 틀리면 다음 날 한 번 더</div></div>
+      </div>
+    </div>
+    <div class="band"><div class="main">기대효과 · 내 상황에서 할 말이 도움 없이 영어로 떠오름</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 6. AI와 백엔드 -->
+<!-- 11. 개발 스펙 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">개발 스펙</div>
+    <h2>TypeScript 한 언어로 앱과 서버를 만들었습니다</h2>
+  </div>
+  <div class="body">
+    <div class="tbl"><table>
+      <thead><tr><th>구분</th><th>사용 기술</th><th>역할</th></tr></thead>
+      <tbody>
+        <tr><td class="k">언어</td><td>TypeScript · SQL</td><td>앱과 서버 함수 · DB 규칙과 판정</td></tr>
+        <tr><td class="k">프론트엔드</td><td>React Native 0.86 · Expo SDK 57</td><td>웹 · iOS · Android 화면을 코드 하나로</td></tr>
+        <tr><td class="k">화면 · 상태</td><td>Expo Router · Zustand</td><td>화면 이동 · 앱 상태 관리</td></tr>
+        <tr><td class="k">백엔드</td><td>Supabase · Postgres · Edge Functions(Deno)</td><td>DB · 로그인 · 서버 함수</td></tr>
+        <tr><td class="k">AI</td><td>Gemini API · 3.8 Flash · 3.5 Flash-Lite</td><td>교정 · 판정</td></tr>
+        <tr><td class="k">빌드 · 배포</td><td>EAS Build · EAS Hosting</td><td>앱 빌드 · 웹 배포</td></tr>
+        <tr><td class="k">알림 · 오류</td><td>expo-notifications · Sentry</td><td>기기 알림 · 오류 추적</td></tr>
+      </tbody>
+    </table></div>
+    <div class="band"><div class="main">AI 키는 서버에만 보관 · 앱은 서버 함수만 호출</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 12. AI와 백엔드 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">AI와 백엔드</div>
-    <h2>AI는 대화하고, 서버는 시간과 대가를 판정합니다</h2>
+    <h2>AI는 대화하고, 서버는 학습 시간과 포기를 판정합니다</h2>
   </div>
   <div class="body">
     <div class="two">
       <div class="card sys">
         <div class="name">AI · Google Gemini</div>
-        <div class="row"><div class="lbl">하는 일</div><div class="d">목표 설정 대화 · 상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 · 반성문</div></div>
+        <div class="row"><div class="lbl">역할</div><div class="d">목표 설정 대화 · 상황 대화 상대 · 교정 코치 · 복습 문제 · 회고 · 반성문</div></div>
         <div class="row"><div class="lbl">고른 이유</div><div class="d">정해진 형식(JSON)으로 답 받기 · Flash 모델 가격</div></div>
-        <div class="row"><div class="lbl">하루 비용 · 30분 학습</div>
+        <div class="row"><div class="lbl">비용 · 하루 30분 학습</div>
           <div class="cost"><span class="from">약 144원</span><span>→ 약 91원</span></div>
-          <div class="d">판정은 가벼운 모델 · 틀렸을 때만 큰 모델이 교정</div></div>
+          <div class="d">답 판정은 가벼운 모델 · 틀렸을 때만 큰 모델이 교정</div></div>
       </div>
       <div class="card sys">
         <div class="name">백엔드 · Supabase</div>
-        <div class="row"><div class="lbl">하는 일</div><div class="d">학습 시간 서버 확인 · 매시 판정 · 포기 확정과 정지 해제 · 번호 입장</div></div>
-        <div class="row"><div class="lbl">고른 이유</div><div class="d">기기 시계와 앱은 조작 가능 · 벌칙은 서버가 판정 · AI 키는 서버에만 보관</div></div>
+        <div class="row"><div class="lbl">역할</div><div class="d">학습 시간 서버 확인 · 매시 판정 · 포기 확정과 정지 해제 · 체험 번호 입장</div></div>
+        <div class="row"><div class="lbl">고른 이유</div><div class="d">로그인 · DB · 서버 함수를 한 서비스로 · 기기 시계와 앱은 조작 가능 · AI 키는 서버에만 보관</div></div>
       </div>
     </div>
     <div class="src" style="margin-top: var(--sp-2)">비용 · 틀리는 비율 40% 가정 · Gemini API 가격표 2027년 1월 단가(2026-10-27 갱신본) · 자체 측정 190회 호출</div>
-    <div class="band"><div class="main">학습자 화면에는 AI 키와 판정 규칙이 없음</div></div>
+    <div class="band"><div class="main">실서비스와 거의 같은 구조로 개발</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 7. 8주차 이후 유지·변경·삭제 -->
+<!-- 13. AI 설계 -->
+<section class="slide">
+  <div class="head">
+    <div class="kicker">AI 설계</div>
+    <h2>프롬프트로 규칙을 주고, 서버 코드가 다시 검사합니다</h2>
+    <div class="sub">상황 대화 한 턴 기준</div>
+  </div>
+  <div class="body">
+    <div class="rail">
+      <div class="box w"><div class="no">입력</div><div class="nm">학습자 답</div><div class="ds">영어 한 문장</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">1단계 · Flash-Lite</div><div class="nm">판정</div><div class="ds">맞으면 바로 다음 질문</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">2단계 · Flash</div><div class="nm">교정</div><div class="ds">틀렸을 때만 호출</div></div>
+      <div class="arr">→</div>
+      <div class="box dk"><div class="no">서버 코드</div><div class="nm">규칙 검사</div><div class="ds">어기면 위반 이유를 붙여 다시 요청</div></div>
+      <div class="arr">→</div>
+      <div class="box w"><div class="no">출력</div><div class="nm">상대의 새 질문</div><div class="ds">코치 카드와 함께</div></div>
+    </div>
+    <div class="rules4">
+      <div class="card"><div class="t">두 역할 분리</div><div class="d">상대 · 영어만 · 1~2문장 · 질문 하나로 끝냄<br>코치 · 한국어 합니다체 · 조롱과 압박 금지</div></div>
+      <div class="card"><div class="t">판정 기준</div><div class="d">뜻이 통하는 짧은 답과 다른 표현 인정 · 오류는 한 번에 하나 · 뜻 깨짐 → 오늘 과업 표현 → 반복 오류 순</div></div>
+      <div class="card"><div class="t">교정 규칙</div><div class="d">패턴 1개 · 단어 최대 2개 · 고친 문장 전체 노출 금지 · 하루 새 표현 상한</div></div>
+      <div class="card"><div class="t">출력과 보안</div><div class="d">JSON 스키마로만 답 · 학습자 입력은 데이터 태그 안에 · 역할 바꾸기 요청 무시</div></div>
+    </div>
+    <div class="src" style="margin-top: var(--sp-2)">실제 모델 평가(2026-10-28) · 모델 호출 211회 · 평가 기준 17개 중 14개 합격 · 형식 검사 211/211 통과</div>
+    <div class="band"><div class="main">AI 답은 서버 검사를 통과해야 화면에 나옴</div></div>
+  </div>
+  <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
+</section>
+
+<!-- 14. 8주차 이후 4단계 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">8주차 이후</div>
-    <h2>8주차 이후 체험 장벽을 낮추고 AI 비용을 줄였습니다</h2>
+    <h2>네 단계를 거쳐 설치 없이 바로 체험하는 앱이 됐습니다</h2>
     <div class="sub">기준 · 8주차 발표 자료(2026-10-28)</div>
   </div>
   <div class="body">
-    <div class="tbl"><table>
-      <thead><tr><th>구분</th><th>무엇</th><th>이유</th></tr></thead>
-      <tbody>
-        <tr><td><span class="tag-keep">유지</span></td><td>A·B·C와 영어 회고 흐름 · 판정과 교정 두 모델 · 독촉 알림과 포기 대가</td><td>학습 설계의 뼈대</td></tr>
-        <tr><td><span class="tag-chg">변경</span></td><td>웹판 배포 · 설치 없이 휴대폰 브라우저로 접속</td><td>수업 중 바로 체험</td></tr>
-        <tr><td><span class="tag-chg">변경</span></td><td>체험 번호 1~100 입장 추가 · 이메일 로그인 유지</td><td>가입 단계에서 체험자 이탈</td></tr>
-        <tr><td><span class="tag-chg">변경</span></td><td>나의 이유 · 시작한 계기와 해낸 뒤 하고 싶은 일</td><td>목표와 이어진 동기</td></tr>
-        <tr><td><span class="tag-chg">변경</span></td><td>판정용과 교정용 프롬프트 분리</td><td>하루 비용 약 103원 → 약 91원</td></tr>
-        <tr><td><span class="tag-chg">변경</span></td><td>하루 최소 10분 → 5분 · 주 5일 → 1일 (체험판)</td><td>수업 시간 안 체험</td></tr>
-        <tr><td><span class="tag-del">삭제</span></td><td>약속 시각 전 시작 제한 · 단계 시간 채우기 (체험판)</td><td>한 번의 시연에 전체 흐름</td></tr>
-      </tbody>
-    </table></div>
-    <div class="band"><div class="main">학습 흐름은 유지 · 체험 방법과 비용을 바꿈</div></div>
+    <div class="rail tall">
+      <div class="box"><div class="no">1 · 10월</div><div class="nm">8주차 발표</div><div class="ds">설치형 앱<br>이메일 가입<br>하루 10분, 주 5일</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">2 · 10월</div><div class="nm">AI 비용 절감</div><div class="ds">판정 · 교정 프롬프트 분리<br>하루 비용<br>약 103원 → 약 91원</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">3 · 11월</div><div class="nm">웹 배포</div><div class="ds">설치 없이 브라우저 접속<br>반응형 화면</div></div>
+      <div class="arr">→</div>
+      <div class="box dk"><div class="no">4 · 12월</div><div class="nm">체험판</div><div class="ds">체험 번호로 바로 입장<br>하루 5분, 주 1일<br>단계 건너뛰기</div></div>
+    </div>
+    <div class="band"><div class="main">학습 흐름은 그대로 두고 설치와 가입 절차를 없앰</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 8. 유용성 -->
+<!-- 15. 유용성 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">수업과 현장 · 유용성</div>
-    <h2>수업 사이의 빈 날을 앱이 채웁니다</h2>
+    <h2>회화 학원 수업 사이의 복습을 앱이 맡습니다</h2>
+    <div class="sub">활용 장면 · 회화 학원 복습용</div>
   </div>
   <div class="body">
-    <div class="grid4">
-      <div class="card"><div class="t">수업 밖 매일 학습</div><div class="d">약속 시각 알림 · 안 하면 1분마다 독촉</div></div>
-      <div class="card"><div class="t">학습자별 상황</div><div class="d">목표 대화로 각자 쓸 장면 선택</div></div>
-      <div class="card"><div class="t">학습 기록</div><div class="d">날짜별 대화와 회고 · 다음 수업 발표 재료</div></div>
-      <div class="card"><div class="t">실제 학습 시간</div><div class="d">화면이 켜져 있을 때만 시간 감소</div></div>
+    <div class="rail">
+      <div class="box"><div class="no">1</div><div class="nm">학원 수업</div><div class="ds">주 1~2회</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">2</div><div class="nm">주차별 표현 등록</div><div class="ds">교사가 그 주 표현과 단어 입력</div></div>
+      <div class="arr">→</div>
+      <div class="box dk"><div class="no">3</div><div class="nm">매일 복습</div><div class="ds">학습자마다 자기 상황 대화에서 그 표현 사용</div></div>
+      <div class="arr">→</div>
+      <div class="box"><div class="no">4</div><div class="nm">다음 수업</div><div class="ds">학습 기록 확인</div></div>
     </div>
-    <div class="band"><div class="main">교사는 상황만 정해 주고 반복은 앱이 맡음</div></div>
+    <div class="two2">
+      <div class="card"><div class="t">영어 학습 습관</div><div class="d">정한 시각 알림 · 안 하면 1분마다 알림 · 날짜별 학습 기록</div></div>
+      <div class="card"><div class="t">학습자 맞춤형 상황 학습</div><div class="d">같은 주차 표현을 학습자마다 자기 장면에서 사용 · 카페 주문 · 해외 출장 · 면접</div></div>
+    </div>
+    <div class="band"><div class="main">수업에서 배운 표현을 매일 내 상황에서 다시 씀</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 9. 한계 -->
+<!-- 16. 한계 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">수업과 현장 · 한계</div>
-    <h2>교실에 바로 쓰기에는 여섯 가지가 걸립니다</h2>
+    <h2>수업에 바로 쓰려면 세 가지를 넘어야 합니다</h2>
   </div>
   <div class="body">
-    <div class="grid3">
-      <div class="card"><div class="t">텍스트만</div><div class="d">발음과 듣기 없음</div></div>
-      <div class="card"><div class="t">교사용 화면 없음</div><div class="d">학생 기록을 모아 보지 못함</div></div>
-      <div class="card"><div class="t">만 18세 이상</div><div class="d">중고등 수업 불가 · Gemini API 약관</div></div>
-      <div class="card"><div class="t">웹판 알림 없음</div><div class="d">독촉은 설치형 앱에서만</div></div>
-      <div class="card"><div class="t">AI 품질</div><div class="d">평가 기준 17개 중 14개 합격 · 교정 뒤 같은 질문 3건</div></div>
-      <div class="card"><div class="t">강제와 벌칙</div><div class="d">학습자 거부감 · 교실용 벌칙 끄기 없음</div></div>
+    <div class="cols3 lim">
+      <div class="card col">
+        <div class="t">텍스트만</div>
+        <div class="row"><div class="lbl">한계</div><div class="d">쓰기로만 연습 · 발음과 듣기 없음</div></div>
+        <div class="sep"></div>
+        <div class="row key"><div class="lbl">극복</div><div class="d">음성 입력과 음성 답변 · 발음 평가</div></div>
+      </div>
+      <div class="card col">
+        <div class="t">교사용 화면 없음</div>
+        <div class="row"><div class="lbl">한계</div><div class="d">주차 표현 등록 불가 · 학생 기록을 모아 보지 못함</div></div>
+        <div class="sep"></div>
+        <div class="row key"><div class="lbl">극복</div><div class="d">반 단위 표현 등록 · 학생별 기록과 자주 틀린 표현 보기</div></div>
+      </div>
+      <div class="card col">
+        <div class="t">AI 품질</div>
+        <div class="row"><div class="lbl">한계</div><div class="d">평가 기준 17개 중 14개 합격 · 교정 뒤 같은 질문 3건</div></div>
+        <div class="sep"></div>
+        <div class="row key"><div class="lbl">극복</div><div class="d">실패 사례 반복 평가 · 교사가 등록한 표현 안에서만 교정</div></div>
+      </div>
     </div>
-    <div class="band"><div class="main">다음 단계 · 교사용 기록 화면 · 벌칙 끄기 설정</div></div>
+    <div class="band"><div class="main">세 가지를 풀면 · 회화 학원 수업과 이어지는 매일 말하기 복습 앱</div></div>
   </div>
   <div class="foot"><span>그래고 · 최종 발표</span><span class="snum"></span></div>
 </section>
 
-<!-- 10. 체험 방법 -->
+<!-- 17. 체험 방법 -->
 <section class="slide">
   <div class="head">
     <div class="kicker">체험 방법</div>
@@ -357,10 +665,9 @@
     <div class="try">
       <ol class="steps">
         <li><span class="n">1</span><div><div class="x">QR 접속</div><div class="y">휴대폰 브라우저 권장 · 노트북 가능</div></div></li>
-        <li><span class="n">2</span><div><div class="x">동의 3개 체크</div></div></li>
-        <li><span class="n">3</span><div><div class="x">체험 번호 1~100 입력 → 입장하기</div><div class="y">이미 쓰는 번호는 입장 불가</div></div></li>
-        <li><span class="n">4</span><div><div class="x">코치와 목표 정하기</div></div></li>
-        <li><span class="n">5</span><div><div class="x">"지금 시작하기 (테스트)"</div><div class="y">단계마다 "건너뛰기"로 회고까지</div></div></li>
+        <li><span class="n">2</span><div><div class="x">번호 입력 · 1~100 중 아무 번호</div><div class="y">동의 3개 체크 뒤 입장하기 · 다른 사람이 쓰는 번호는 입장 불가, 다른 번호로 다시</div></div></li>
+        <li><span class="n">3</span><div><div class="x">목표 정하기</div><div class="y">코치와 채팅 · 장소 · 내 역할 · 상대</div></div></li>
+        <li><span class="n">4</span><div><div class="x">지금 시작하기</div><div class="y">"지금 시작하기 (테스트)" · 단계마다 "건너뛰기"로 회고까지</div></div></li>
       </ol>
       <div class="qr-panel">
         <div class="qr-box" data-qr></div>
@@ -392,6 +699,10 @@
     else { el.classList.add('empty'); el.textContent = '배포 뒤 QR'; }
   });
   document.querySelectorAll('[data-url]').forEach((el) => { el.textContent = APP_URL ? APP_URL.replace(/^https?:\/\//, '') : '링크 준비 중'; });
+
+  // 줄바꿈이 가운뎃점이나 화살표로 시작하지 않게 앞 낱말에 붙인다
+  const walker = document.createTreeWalker(document.getElementById('deck'), NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) walker.currentNode.nodeValue = walker.currentNode.nodeValue.replace(/ ([·→])/g, '\u00a0$1');
 
   // 넘기기와 화면 맞춤
   const slides = [...document.querySelectorAll('section.slide')];
