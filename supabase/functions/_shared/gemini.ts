@@ -6,7 +6,7 @@
 //   https://ai.google.dev/gemini-api/docs/structured-output  (response_format: {type:'text', mime_type, schema})
 // 흐름: 호출 1회(타임아웃 20초) → 네트워크 오류나 5xx, 429면 1회 재시도 → JSON 파싱과 스키마 검사, 내용 검사
 //   → 실패하면 문제를 적어 1회 재요청 → 그래도 실패면 ai_failed. 빈 출력은 성공이 아니다.
-import { AI_TIMEOUT_MS, type Config, GEMINI_PER_DAY, RELAY_APP, RELAY_MODEL, RELAY_URL, THINKING, type Tier } from './config.ts';
+import { AI_TIMEOUT_MS, type Config, GEMINI_PER_DAY, RELAY_APP, RELAY_MODEL, RELAY_URL, thinkingFor, type Tier } from './config.ts';
 import { HttpError } from './errors.ts';
 import { fakeResponse } from './fake.ts';
 import { type JsonSchema, validateSchema } from './validate.ts';
@@ -66,7 +66,7 @@ export function geminiTransport(apiKey: string, fetchFn: typeof fetch = fetch, t
           system_instruction: r.system,
           input: r.input,
           response_format: { type: 'text', mime_type: 'application/json', schema: r.schema },
-          generation_config: { thinking_level: THINKING[r.tier], max_output_tokens: r.maxOutputTokens },
+          generation_config: { thinking_level: thinkingFor(r.model), max_output_tokens: r.maxOutputTokens },
           // 학습 대화를 Google 쪽에 저장하지 않는다. 대화 이력은 매번 input에 넣는다(무상태).
           store: false,
         }),
@@ -96,31 +96,72 @@ export function geminiTransport(apiKey: string, fetchFn: typeof fetch = fetch, t
 
 /** 중계 제한(2026-12-08 실측 too_long 안내): 메시지당 1500자, 메시지 24개, system 6000자. */
 export const RELAY_MESSAGE_MAX = 1500;
+export const RELAY_SYSTEM_MAX = 6000;
 
-/** 글을 줄 단위로 max자 이하 조각으로 나눈다. 한 줄이 max를 넘으면 그 줄을 자른다. */
+/**
+ * 글을 max자 이하 조각으로 나눈다. 메시지 24개 제한에 걸리지 않게 조각을 꽉 채운다(2026-12-09).
+ * 조각 끝 1/5 안에 줄바꿈이 있으면 거기서 자르고(그 줄바꿈은 뺀다), 없으면 띄어쓰기 앞에서, 그것도 없으면 max에서 자른다.
+ * 조각을 줄바꿈 없이 이으면 원래 글에서 줄바꿈만 빠진 글이다.
+ */
 export function splitForRelay(text: string, max = RELAY_MESSAGE_MAX): string[] {
   const out: string[] = [];
-  let cur = '';
-  for (const line of text.split('\n')) {
-    for (let i = 0; i < Math.max(1, line.length); i += max) {
-      const piece = line.slice(i, i + max);
-      if (cur && cur.length + 1 + piece.length > max) {
-        out.push(cur);
-        cur = piece;
-      } else cur = cur ? `${cur}\n${piece}` : piece;
+  const least = Math.floor(max * 0.8);
+  let rest = text;
+  while (rest.length > max) {
+    const nl = rest.lastIndexOf('\n', max);
+    if (nl >= least) {
+      out.push(rest.slice(0, nl));
+      rest = rest.slice(nl + 1);
+      continue;
     }
+    const sp = rest.lastIndexOf(' ', max - 1);
+    const cut = sp >= least ? sp : max;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
   }
-  if (cur.trim()) out.push(cur);
+  if (rest.trim()) out.push(rest);
   return out;
+}
+
+/**
+ * 지시문을 system에 넣을 앞부분과 넘친 뒷부분으로 나눈다. max 앞의 마지막 문단 경계(빈 줄)에서 자르고, 없으면 줄 경계에서 자른다.
+ * 넘친 뒷부분은 버리지 않는다. relayTransport가 첫 user 메시지에 지시문의 이어짐으로 넣는다(2026-12-09 too_long).
+ */
+export function splitSystem(system: string, max = RELAY_SYSTEM_MAX): { head: string; rest: string } {
+  if (system.length <= max) return { head: system, rest: '' };
+  let cut = system.lastIndexOf('\n\n', max);
+  if (cut <= 0) cut = system.lastIndexOf('\n', max);
+  if (cut <= 0) cut = max;
+  return { head: system.slice(0, cut).trimEnd(), rest: system.slice(cut).trim() };
+}
+
+export const RELAY_MESSAGES_MAX = 24;
+const RELAY_HEAD_CHUNKS = 2;
+
+/**
+ * 중계 user 메시지. 넘친 지시문(rest)이 먼저, 입력이 뒤에 온다.
+ * 24개를 넘으면 실패하는 대신 입력의 가운데 조각(오래된 대화, 앞서 물은 질문 목록)을 빼고 뺐다고 적는다.
+ * 입력 앞(장면, 단계)과 끝(학습자 글, 스키마)은 남긴다. 가장 긴 입력의 "다시 생성"(학습자 글 12줄이 모두 2000자)에서만 생긴다(tests/relay.test.ts).
+ */
+export function relayMessages(rest: string, input: string): string[] {
+  const rules = rest ? splitForRelay(`<instructions_continued>\n${rest}\n</instructions_continued>`) : [];
+  const parts = splitForRelay(input);
+  if (rules.length + parts.length <= RELAY_MESSAGES_MAX) return [...rules, ...parts];
+  const tail = RELAY_MESSAGES_MAX - rules.length - RELAY_HEAD_CHUNKS - 1;
+  const dropped = parts.slice(RELAY_HEAD_CHUNKS, parts.length - tail);
+  const note = `[${dropped.reduce((n, p) => n + p.length, 0)} characters of older input were left out here to fit the relay limit.]`;
+  return [...rules, ...parts.slice(0, RELAY_HEAD_CHUNKS), note, ...parts.slice(parts.length - tail)];
 }
 
 /**
  * 교수자 AI 중계. POST {code, app, client, system, messages, json} → {ok:true, text} | {ok:false, reason}.
  * 중계는 JSON 스키마를 받지 않으므로 스키마를 입력 끝에 적는다. 입력은 메시지당 길이 제한에 맞춰 user 메시지 여러 개로 나눈다.
+ * system이 6000자를 넘으면 넘친 뒷부분을 첫 user 메시지에 <instructions_continued>로 넣는다. 지시문은 하나도 버리지 않는다.
  * 실패는 모두 재시도하지 않는 오류로 던진다.
  */
 export function relayTransport(code: string, client: string, fetchFn: typeof fetch = fetch, timeoutMs = AI_TIMEOUT_MS): Transport {
   return async (r) => {
+    const { head, rest } = splitSystem(r.system);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -131,8 +172,8 @@ export function relayTransport(code: string, client: string, fetchFn: typeof fet
           code,
           app: RELAY_APP,
           client,
-          system: r.system,
-          messages: splitForRelay(`${r.input}\n\nReturn one JSON object that matches this JSON Schema:\n${JSON.stringify(r.schema)}`).map(
+          system: head,
+          messages: relayMessages(rest, `${r.input}\n\nReturn one JSON object that matches this JSON Schema:\n${JSON.stringify(r.schema)}`).map(
             (content) => ({ role: 'user', content }),
           ),
           json: true,

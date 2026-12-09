@@ -1,6 +1,6 @@
 // _shared 모듈 단위 테스트: 스키마 검증, uuid v5, 글 규칙, 설정, Gemini 호출기.
 import assert from 'node:assert/strict';
-import { loadConfig } from '../_shared/config.ts';
+import { loadConfig, thinkingFor } from '../_shared/config.ts';
 import { relayClient } from '../_shared/context.ts';
 import { errorResponse, HttpError } from '../_shared/errors.ts';
 import { createAi, extractText, geminiTransport, type Meter, relayTransport, splitForRelay, type Transport, TransportError } from '../_shared/gemini.ts';
@@ -149,6 +149,21 @@ Deno.test('Gemini 전송: Interactions 요청 모양과 응답 파싱', async ()
   assert.deepEqual((sent.response_format as Record<string, unknown>).mime_type, 'application/json');
   assert.equal((sent.generation_config as Record<string, unknown>).thinking_level, 'low');
   assert.equal(extractText({ output_text: 'x' }), 'x');
+});
+
+Deno.test('생각 수준: 모델이 받는 가장 낮은 값을 모델 이름으로 고른다. 모르는 모델은 low (2026-12-09)', async () => {
+  // 3.8 Flash는 minimal을 400으로 거절한다(2026-12-09 실측). 3.5 Flash와 Flash-Lite는 minimal을 받는다
+  assert.equal(thinkingFor('gemini-3.8-flash'), 'low');
+  assert.equal(thinkingFor('gemini-3.5-flash'), 'minimal');
+  assert.equal(thinkingFor('gemini-3.5-flash-lite'), 'minimal');
+  assert.equal(thinkingFor('gemini-9-new'), 'low');
+  const levels: unknown[] = [];
+  const fetchFn = ((_u: unknown, init?: RequestInit) => {
+    levels.push(JSON.parse(String(init?.body)).generation_config.thinking_level);
+    return Promise.resolve(new Response(JSON.stringify({ status: 'completed', output_text: '{}' }), { status: 200 }));
+  }) as typeof fetch;
+  for (const model of ['gemini-3.8-flash', 'gemini-3.5-flash']) await geminiTransport('k', fetchFn)({ ...req, model, tier: 'main' });
+  assert.deepEqual(levels, ['low', 'minimal']);
 });
 
 Deno.test('Gemini 전송: 5xx는 재시도 대상, 4xx는 아님, 20초 초과는 timeout', async () => {

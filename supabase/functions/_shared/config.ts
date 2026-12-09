@@ -5,9 +5,13 @@ import { HttpError } from './errors.ts';
 // preview, experimental은 쓰지 않는다. 바꾸려면 AI_MODEL_MAIN, AI_MODEL_LIGHT 시크릿을 넣는다.
 export const DEFAULT_MODEL_MAIN = 'gemini-3.8-flash';
 export const DEFAULT_MODEL_LIGHT = 'gemini-3.5-flash-lite';
-// thinking_level: 3.8 Flash는 low가 가장 낮고, 3.5 Flash-Lite는 minimal을 받는다.
+// thinking_level: 3.8 Flash는 low가 가장 낮고(minimal이면 400), 3.5 Flash와 3.5 Flash-Lite는 minimal을 받는다(2026-12-09 실측).
 // https://ai.google.dev/gemini-api/docs/thinking
-export const THINKING = { main: 'low', light: 'minimal' } as const;
+// 시크릿으로 모델을 바꿔도 그 모델이 받는 값을 보내도록 모델 이름으로 정한다. 모르는 모델은 low.
+const MINIMAL_THINKING = new Set(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
+export function thinkingFor(model: string): 'minimal' | 'low' {
+  return MINIMAL_THINKING.has(model) ? 'minimal' : 'low';
+}
 
 export const AI_TIMEOUT_MS = 20_000;
 export const DEFAULT_DAILY_LIMIT = 150;
