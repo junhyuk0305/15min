@@ -10,7 +10,7 @@ import { Frame } from '@/components/goal/Frame';
 import { SetupHeader } from '@/components/goal/Header';
 import {
   canAsk,
-  choicesOf,
+  chipsOf,
   FIELD_MAX,
   FIELD_ORDER,
   firstStart,
@@ -176,7 +176,7 @@ function ChatStage() {
   const last = lines[lines.length - 1];
   // 빠른 답 칩은 코치 질문이 다 보인 뒤에 보인다
   const asked = !busy && !reveal.revealing && last?.role === 'coach';
-  const chips = asked ? choicesOf(last.text) : [];
+  const chips = asked ? chipsOf(last) : [];
   if (asked && fields.goal_name && !done) chips.push(g.acceptName);
   const askingReason = missingFields(fields).includes('reason');
   const n = text.trim().length;

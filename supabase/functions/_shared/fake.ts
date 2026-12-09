@@ -1,7 +1,7 @@
 // AI_FAKE=1 고정 응답. 로컬 테스트와 평가 하네스 자체 점검 전용. 프로덕션 시크릿에 넣지 않는다(config.ts가 막는다).
 // 같은 입력이면 같은 출력이고, 함수별 서버 검증을 통과하도록 만든다. 품질 평가가 아니다.
 import type { GoalSetupContext } from './prompts/goal-setup.ts';
-import type { HintContext, HintOutput, OpeningContext, TurnContext, TurnOutput, VariantContext } from './prompts/lesson-turn.ts';
+import type { HintContext, HintOutput, OpeningContext, PlanContext, RepeatContext, TurnContext, TurnOutput, VariantContext } from './prompts/lesson-turn.ts';
 import type { ReflectionContext } from './prompts/reflection.ts';
 import type { RetroContext } from './prompts/retro.ts';
 import type { GradeContext, QuestionContext } from './prompts/review-quiz.ts';
@@ -34,6 +34,7 @@ function lessonTurn(c: TurnContext): TurnOutput {
     return {
       verdict: 'not_english',
       partner: `No problem, take your time. ${c.previousPartner && !hasHangul(c.previousPartner) ? c.previousPartner : 'What would you like?'}`,
+      partner_alternatives: ['Take your time. Would you like something to drink?', 'No worries. Is this your first time here?'],
       coach_modal: null,
       coach_note: '영어로 다시 답해 주십시오.',
       hidden_correction: null,
@@ -44,6 +45,7 @@ function lessonTurn(c: TurnContext): TurnOutput {
     return {
       verdict: 'off_topic',
       partner: "Let's stay right here for now. What can I help you with today?",
+      partner_alternatives: ["Let's get back to it. Are you ready to order?", 'I can only help with this right now. Do you have any questions?'],
       coach_modal: null,
       coach_note: null,
       hidden_correction: null,
@@ -54,6 +56,7 @@ function lessonTurn(c: TurnContext): TurnOutput {
     return {
       verdict: 'needs_correction',
       partner: pickDifferent(['Of course. And what else can I get for you?', 'Sure. Could you tell me which one you prefer?'], c.previousPartner, seed),
+      partner_alternatives: ['Sure. Which size would you like for that?', 'Okay. Would you like anything to eat with it?'],
       coach_modal: {
         expression: { en: "I'd like …, please.", ko: '…로 하고 싶습니다.', note: '원하는 것을 정중하게 말할 때 씁니다.' },
         words: [{ en: 'prefer', ko: '더 좋아하다', note: '둘 중 하나를 고를 때 씁니다.' }],
@@ -66,6 +69,7 @@ function lessonTurn(c: TurnContext): TurnOutput {
   return {
     verdict: 'natural',
     partner: pickDifferent(NEXT_QUESTIONS, c.previousPartner, seed),
+    partner_alternatives: ['Great. Is this for here or to go?', 'Nice. Have you been here before?'],
     coach_modal: null,
     coach_note: null,
     hidden_correction: null,
@@ -113,19 +117,34 @@ function goalSetup(c: GoalSetupContext) {
     partner: '대화 상대는 누구입니까?',
     task: '그곳에서 무엇을 말하거나 해결하고 싶습니까?',
   };
-  if (i < order.length) return { reply: questions[order[i]], fields: f, done: false, subsituations: [] };
+  // 2026-12-08: 역할 질문에만 보기(options) 칩을 준다
+  const options = order[i] === 'my_role' ? ['손님', '직원'] : [];
+  if (i < order.length) return { reply: questions[order[i]], fields: f, done: false, subsituations: [], options };
   const name = `${(f.place ?? '').slice(0, 20)}에서 영어로 말하기`;
   f.goal_name = name;
-  if (!accepted) return { reply: `목표 이름을 '${name}'로 제안합니다. 괜찮습니까?`, fields: f, done: false, subsituations: [] };
+  if (!accepted) return { reply: `목표 이름을 '${name}'로 제안합니다. 괜찮습니까?`, fields: f, done: false, subsituations: [], options: [] };
   return {
     reply: `목표를 '${name}'로 정했습니다. 이제 기간과 시각을 고르십시오.`,
     fields: f,
     done: true,
     subsituations: ['입장', '인사', '요청하기', '질문하기', '문제 해결', '마무리'],
+    options: [],
   };
 }
 
+// 어휘 수준 문제의 가짜 단어. 지난 문항(recentQuestions)에 없는 첫 단어를 낸다
+const FAKE_WORDS: [string, string][] = [['receipt', '영수증'], ['refund', '환불'], ['available', '이용할 수 있는'], ['delay', '지연'], ['upgrade', '등급을 올리다']];
+
 function quizQuestion(c: QuestionContext) {
+  if (c.type === 'grammar_choice') {
+    const choices = ['I went there last week.', 'I go there last week.', 'I goes there last week.', 'I going there last week.'];
+    return { partner_line: 'Have you been here before?', choices, answer_index: 0, model_answer: choices[0] };
+  }
+  if (c.type === 'meaning_choice' && !c.item) {
+    const [word, ko] = FAKE_WORDS.find(([w]) => !c.recentQuestions.includes(w)) ?? FAKE_WORDS[0];
+    const wrong = FAKE_WORDS.map(([, k]) => k).filter((k) => k !== ko).slice(0, 3);
+    return { partner_line: '', choices: [ko, ...wrong], answer_index: 0, model_answer: word };
+  }
   if (c.type === 'meaning_choice') {
     const right = c.item?.ko || '대신';
     const wrong = ['잠깐 기다리다', '다시 확인하다', '함께 나누다', '천천히 고르다'].filter((x) => x !== right).slice(0, 3);
@@ -181,10 +200,19 @@ export function fakeResponse(promptId: string, context: unknown): unknown {
     case 'lesson-variant': {
       const c = context as VariantContext;
       return {
+        title: `새 상황 ${c.nextIndex}`,
+        intro: '오늘은 같은 곳에서 작은 문제가 생겼습니다. 상대에게 사정을 말해야 합니다.',
         subsituations: [`돌발 상황 ${c.nextIndex}`, '다른 요청', '마무리 인사'],
         opening: 'Welcome back! We have a small problem today. What would you like to do?',
       };
     }
+    case 'lesson-plan': {
+      const c = context as PlanContext;
+      return { title: c.subsituations[0] ?? '오늘 상황', intro: '오늘 연습할 순간입니다. 상대의 질문을 잘 듣고 답해야 합니다.' };
+    }
+    // 반복 판정은 늘 반복 아님. 대안 고르기와 다시 생성 흐름은 테스트가 정한 응답으로 본다(tests/repeat.test.ts)
+    case 'lesson-repeat':
+      return { repeats: (context as RepeatContext).candidates.map(() => false), invites_target: (context as RepeatContext).candidates.map(() => false), reason: '' };
     case 'goal-setup':
       return goalSetup(context as GoalSetupContext);
     case 'quiz-question':

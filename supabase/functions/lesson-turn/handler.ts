@@ -1,23 +1,28 @@
 // POST {goal_id, day, message?: {id, text}} → {messages, modal, episode} (명세 4절 lesson-turn)
-// message 없음: B 시작. 오늘 B 대화가 있으면 그대로 돌려주고(이어 보기), 없으면 되짚기 + 첫 질문을 만든다.
+// message 없음: B 시작. 오늘 B 대화가 있으면 그대로 돌려준다(이어 보기). 없으면 새 상황은 계획 카드 + 첫 질문,
+// 어제 중간에 멈춘 상황은 안내 한 줄 + 되짚기 첫 질문을 만든다(그 하위 상황 하나만 마치고 새 상황으로 간다).
 // message 있음: 한 턴. 같은 message.id로 다시 오면 모델을 다시 부르지 않고 저장된 응답을 돌려준다.
 // hint: true: 막혔을 때 표현 보기. 마지막 상대 질문에 답할 표현 하나를 코치 줄로 저장한다. 상대 줄은 만들지 않는다.
 import { aiFor, assertOwnMessage, dayField, loadSession, messageField, type Session, stamps, uuidField } from '../_shared/context.ts';
 import { HttpError } from '../_shared/errors.ts';
 import type { Ai } from '../_shared/gemini.ts';
-import type { CoachModal, DialogueLine, Feedback, Verdict } from '../_shared/prompts/lesson-turn.ts';
+import { COACH_COPY } from '../_shared/copy.ts';
+import { loadEarlierPartner, loadLearner } from '../_shared/learner.ts';
+import type { CoachModal, DialogueLine, Feedback, Plan, Verdict, VariantOutput } from '../_shared/prompts/lesson-turn.ts';
 import { addStudyDays, newItemCap } from '../_shared/rules.ts';
 import type { Ctx } from '../_shared/server.ts';
 import { hasHangul, itemAppearsIn, normalizeBase } from '../_shared/text.ts';
 import { type EpisodeRow, type ItemEventRow, type ItemRow, type Message, type MessageRow, toMessage } from '../_shared/types.ts';
 import { replyId, uuidv5 } from '../_shared/uuid.ts';
-import { runHint, runOpening, runTurn, runVariant } from './core.ts';
+import { runHint, runOpening, runPlan, runTurn, runVariant } from './core.ts';
 
 export type EpisodeState = { index: number; cursor: number; total: number; finished: boolean };
 export type LessonResponse = { messages: Message[]; modal: CoachModal | null; episode: EpisodeState };
 
 const DIALOGUE_LINES = 12;
 const RESUME_LINES = 6;
+/** 한 하위 상황에서 연속 교정 상한. 넘으면 뜻이 통하는 답을 받고 넘어간다(형태는 복습에서 다시) */
+const MAX_CORRECTIONS_PER_STEP = 2;
 
 function situationOf(s: Session) {
   const sit = s.goal.situation;
@@ -40,8 +45,21 @@ function toLine(m: MessageRow): DialogueLine | null {
   return null;
 }
 
-/** 열린 에피소드. 없으면 첫 에피소드를 만들거나(목표의 하위 상황), 지난번 실패한 변형 생성을 다시 한다. */
-async function openEpisode(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Promise<{ ep: EpisodeRow; opening?: string }> {
+/** 전에 배운 표현(taught, used). 새 상황에서 도움 없이 다시 쓸 기회를 만든다(기술 습득의 자동화 단계). */
+function reusableOf(items: ItemRow[]): string[] {
+  return items.filter((i) => i.kind === 'expression' && (i.state === 'taught' || i.state === 'used')).map((i) => i.base);
+}
+
+/** 오늘 B 상대 대사 전부(에피소드 무관, 오래된 것부터). 새 대사의 반복 판정에 쓴다(2026-12-08). */
+function partnerLines(rows: MessageRow[]): string[] {
+  return rows.filter((m) => m.role === 'partner').map((m) => m.text);
+}
+
+/**
+ * 열린 에피소드. 없으면 첫 에피소드를 만들거나(목표의 하위 상황), 지난번 실패한 새 상황 생성을 다시 한다.
+ * 에피소드 하나는 이 장소의 순간 하나다(2026-12-08). 새 상황은 지난 상황을 빼고 하나씩 뽑는다.
+ */
+async function openEpisode(ctx: Ctx, s: Session, getAi: () => Promise<Ai>, todayRows: MessageRow[]): Promise<{ ep: EpisodeRow; variant?: VariantOutput }> {
   const open = await ctx.repo.getOpenEpisode(s.goal.id);
   if (open) return { ep: open };
   const all = await ctx.repo.listEpisodes(s.goal.id);
@@ -52,10 +70,41 @@ async function openEpisode(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Prom
     await ctx.repo.insertEpisode(ep);
     return { ep };
   }
-  const v = await runVariant(await getAi(), { situation: situationOf(s), previous: all.map((e) => e.subsituations), nextIndex: all.length });
+  const v = await runVariant(await getAi(), {
+    situation: situationOf(s),
+    previous: all.map((e) => e.subsituations),
+    nextIndex: all.length,
+    learner: await loadLearner(ctx, s),
+    reusable: reusableOf(await ctx.repo.listItems(s.goal.id)),
+  }, partnerLines(todayRows));
   const ep: EpisodeRow = { goal_id: s.goal.id, index: all.length, user_id: ctx.userId, subsituations: v.subsituations, cursor: 0, finished_at: null };
   await ctx.repo.insertEpisode(ep);
-  return { ep: (await ctx.repo.getOpenEpisode(s.goal.id)) ?? ep, opening: v.opening };
+  return { ep: (await ctx.repo.getOpenEpisode(s.goal.id)) ?? ep, variant: v };
+}
+
+/** 오늘 B가 어제 멈춘 상황을 이어서 시작했나. 그러면 그 하위 상황 하나만 마치고 새 상황으로 간다. */
+function carriedToday(todayRows: MessageRow[], ep: EpisodeRow): boolean {
+  return todayRows.some((m) => m.role === 'partner' && m.meta?.opening === true && m.meta?.carry === true && m.meta?.episode_index === ep.index);
+}
+
+/** 모델에 보여 줄 하위 상황. 이어 온 상황은 지금 하위 상황이 마지막이다(끝나면 닫는 말을 하게). */
+function stepsFor(ep: EpisodeRow, carried: boolean): string[] {
+  return carried ? ep.subsituations.slice(0, ep.cursor + 1) : ep.subsituations;
+}
+
+/** 새 상황의 계획 카드(코치 줄). 과제 주기의 계획 단계다. 보여 주기만 하고 입력은 받지 않는다. */
+function planRow(ctx: Ctx, s: Session, ep: EpisodeRow, plan: Plan, id: string, createdAt: string): MessageRow {
+  return {
+    id,
+    user_id: ctx.userId,
+    goal_id: s.goal.id,
+    day: s.today,
+    phase: 'B',
+    role: 'coach',
+    text: COACH_COPY.plan(plan.title, plan.intro),
+    meta: { plan: { title: plan.title, intro: plan.intro }, episode_index: ep.index },
+    created_at: createdAt,
+  };
 }
 
 export async function handle(ctx: Ctx, body: Record<string, unknown>): Promise<LessonResponse> {
@@ -87,7 +136,7 @@ async function hint(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Promise<Les
   const todayRows = await ctx.repo.listMessages({ userId: ctx.userId, goalId: s.goal.id, phases: ['B'], day: s.today });
   const partner = todayRows.findLast((m) => m.role === 'partner');
   if (!partner) throw new HttpError('invalid', 'no partner question');
-  const { ep } = await openEpisode(ctx, s, getAi);
+  const { ep } = await openEpisode(ctx, s, getAi, todayRows);
   const id = await uuidv5(`${partner.id}:hint`);
   const [stored] = await ctx.repo.getMessages([id]);
   if (stored) return { messages: [toMessage(stored)], modal: (stored.meta?.modal as CoachModal | null) ?? null, episode: episodeState(ep) };
@@ -95,12 +144,13 @@ async function hint(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Promise<Les
   const items = await ctx.repo.listItems(s.goal.id);
   const result = await runHint(await getAi(), {
     situation: situationOf(s),
-    subsituations: ep.subsituations,
+    subsituations: stepsFor(ep, carriedToday(todayRows, ep)),
     cursor: ep.cursor,
     knownItems: items.map((i) => ({ kind: i.kind, base: i.base, state: i.state })),
     budget: todayBudget(s, items),
     dialogue: todayRows.slice(-DIALOGUE_LINES).map(toLine).filter((l) => l !== null),
     partnerQuestion: partner.text,
+    learner: await loadLearner(ctx, s),
   });
   const row: MessageRow = {
     id,
@@ -125,28 +175,66 @@ async function hint(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Promise<Les
 async function start(ctx: Ctx, s: Session, getAi: () => Promise<Ai>): Promise<LessonResponse> {
   const q = { userId: ctx.userId, goalId: s.goal.id, phases: ['B' as const] };
   const today = await ctx.repo.listMessages({ ...q, day: s.today });
-  const { ep, opening: variantOpening } = await openEpisode(ctx, s, getAi);
-  if (today.length > 0 && !variantOpening) {
+  const { ep, variant } = await openEpisode(ctx, s, getAi, today);
+  if (today.length > 0 && !variant) {
     return { messages: today.map(toMessage), modal: null, episode: episodeState(ep) };
   }
-  let partner = variantOpening;
-  if (!partner) {
-    const resume = (await ctx.repo.listMessages({ ...q, beforeDay: s.today, limit: RESUME_LINES })).map(toLine).filter((l) => l !== null);
-    partner = (await runOpening(await getAi(), { situation: situationOf(s), subsituations: ep.subsituations, cursor: ep.cursor, resume })).partner;
+  // 어제 이 상황에서 한 턴이라도 했으면 멈춘 하위 상황 하나만 마치고 새 상황으로 간다(2026-12-08).
+  // 첫마디만 보고 멈췄으면 새 상황처럼 계획 카드부터 다시 보여 준다.
+  const before = variant ? [] : await ctx.repo.listMessages({ ...q, beforeDay: s.today, limit: RESUME_LINES });
+  const lastPartner = before.findLast((m) => m.role === 'partner');
+  const carry = !!lastPartner && lastPartner.meta?.episode_index === ep.index && lastPartner.meta?.opening !== true;
+  let partner: string;
+  let plan: Plan | null = null;
+  if (variant) {
+    partner = variant.opening;
+    plan = variant;
+  } else {
+    const ai = await getAi();
+    const learner = await loadLearner(ctx, s);
+    const situation = situationOf(s);
+    const [opening, made] = await Promise.all([
+      runOpening(ai, {
+        situation,
+        subsituations: stepsFor(ep, carry),
+        cursor: ep.cursor,
+        resume: carry ? before.map(toLine).filter((l) => l !== null) : [],
+        learner,
+        earlierPartner: await loadEarlierPartner(ctx, s),
+      }),
+      carry ? null : runPlan(ai, { situation, subsituations: ep.subsituations, learner, reusable: reusableOf(await ctx.repo.listItems(s.goal.id)) }),
+    ]);
+    partner = opening.partner;
+    plan = made;
   }
-  const id = await uuidv5(`${s.goal.id}:${s.today}:B:opening:${ep.index}`);
-  const row: MessageRow = {
-    id,
+  const [tNote, tOpening] = stamps(ctx.now(), 2);
+  const rows: MessageRow[] = [];
+  if (plan) rows.push(planRow(ctx, s, ep, plan, await uuidv5(`${s.goal.id}:${s.today}:B:plan:${ep.index}`), tNote));
+  if (carry) {
+    rows.push({
+      id: await uuidv5(`${s.goal.id}:${s.today}:B:carry:${ep.index}`),
+      user_id: ctx.userId,
+      goal_id: s.goal.id,
+      day: s.today,
+      phase: 'B',
+      role: 'coach',
+      text: COACH_COPY.carry(ep.subsituations[ep.cursor] ?? ''),
+      meta: { carry: true, episode_index: ep.index },
+      created_at: tNote,
+    });
+  }
+  rows.push({
+    id: await uuidv5(`${s.goal.id}:${s.today}:B:opening:${ep.index}`),
     user_id: ctx.userId,
     goal_id: s.goal.id,
     day: s.today,
     phase: 'B',
     role: 'partner',
     text: partner,
-    meta: { opening: true, episode_index: ep.index, cursor: ep.cursor },
-    created_at: new Date(ctx.now()).toISOString(),
-  };
-  await ctx.repo.insertMessages([row]);
+    meta: { opening: true, episode_index: ep.index, cursor: ep.cursor, ...(carry ? { carry: true } : {}) },
+    created_at: tOpening,
+  });
+  await ctx.repo.insertMessages(rows);
   const all = await ctx.repo.listMessages({ ...q, day: s.today });
   return { messages: all.map(toMessage), modal: null, episode: episodeState(ep) };
 }
@@ -172,11 +260,13 @@ function recentSupportKeys(before: MessageRow[], items: ItemRow[]): Set<string> 
 
 const keyOf = (i: { kind: string; base: string }) => `${i.kind}:${i.base.toLowerCase()}`;
 
-async function storedResult(ctx: Ctx, ids: { user: string; coach: string; partner: string; partner2: string }, goalId: string) {
-  const rows = await ctx.repo.getMessages([ids.user, ids.coach, ids.partner, ids.partner2]);
+type TurnIds = { user: string; coach: string; partner: string; plan: string; partner2: string };
+
+async function storedResult(ctx: Ctx, ids: TurnIds, goalId: string) {
+  const order = [ids.user, ids.coach, ids.partner, ids.plan, ids.partner2];
+  const rows = await ctx.repo.getMessages(order);
   const partner = rows.find((r) => r.id === ids.partner);
   if (!partner) return null;
-  const order = [ids.user, ids.coach, ids.partner, ids.partner2];
   const messages = order.map((id) => rows.find((r) => r.id === id)).filter((r): r is MessageRow => !!r);
   const coach = rows.find((r) => r.id === ids.coach);
   const meta = partner.meta as { episode_index?: number; cursor?: number; finished?: boolean };
@@ -189,10 +279,11 @@ async function storedResult(ctx: Ctx, ids: { user: string; coach: string; partne
 }
 
 async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, getAi: () => Promise<Ai>): Promise<LessonResponse> {
-  const ids = {
+  const ids: TurnIds = {
     user: msg.id,
     coach: await replyId(msg.id, 'coach'),
     partner: await replyId(msg.id, 'partner'),
+    plan: await replyId(msg.id, 'plan'),
     partner2: await replyId(msg.id, 'partner2'),
   };
   const [existingUser] = await ctx.repo.getMessages([msg.id]);
@@ -200,7 +291,7 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
   const stored = await storedResult(ctx, ids, s.goal.id);
   if (stored) return stored;
 
-  const [tUser, tCoach, tPartner, tPartner2] = stamps(ctx.now(), 4);
+  const [tUser, tCoach, tPartner, tPlan, tPartner2] = stamps(ctx.now(), 5);
   const userRow: MessageRow = existingUser ?? {
     id: msg.id,
     user_id: ctx.userId,
@@ -217,18 +308,28 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
   const todayRows = await ctx.repo.listMessages({ userId: ctx.userId, goalId: s.goal.id, phases: ['B'], day: s.today });
   const before = todayRows.filter((m) => m.id !== msg.id && m.created_at <= userRow.created_at);
   const previousPartner = [...before].reverse().find((m) => m.role === 'partner')?.text ?? null;
-  const { ep } = await openEpisode(ctx, s, getAi);
+  const todayPartner = partnerLines(before);
+  const { ep } = await openEpisode(ctx, s, getAi, before);
   const lastPartner = [...before].reverse().find((m) => m.role === 'partner');
   // 같은 날, 같은 하위 상황에서만 도움을 이어 간다. 성공/새 에피소드는 초기화한다.
   const previousFeedback = lastPartner?.meta?.episode_index === ep.index && lastPartner?.meta?.cursor === ep.cursor
     ? (lastPartner.meta.pending_feedback as Feedback | undefined) ?? null
     : null;
   const items = await ctx.repo.listItems(s.goal.id);
+  const learner = await loadLearner(ctx, s);
+  const carried = carriedToday(todayRows, ep);
+  // 이 하위 상황에서 바로 앞 상대 줄들이 연속 교정이었나
+  let corrections = 0;
+  for (const m of [...before].reverse()) {
+    if (m.role !== 'partner') continue;
+    if (m.meta?.verdict !== 'needs_correction' || m.meta?.episode_index !== ep.index || m.meta?.cursor !== ep.cursor) break;
+    corrections++;
+  }
 
   const ai = await getAi();
   const result = await runTurn(ai, {
     situation: situationOf(s),
-    subsituations: ep.subsituations,
+    subsituations: stepsFor(ep, carried),
     cursor: ep.cursor,
     knownItems: items.map((i) => ({ kind: i.kind, base: i.base, state: i.state })),
     previousFeedback,
@@ -237,20 +338,31 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
     previousPartner,
     koreanDetected: hasHangul(msg.text),
     learnerText: msg.text,
+    learner,
+    earlierPartner: await loadEarlierPartner(ctx, s),
+    correctionLimit: corrections >= MAX_CORRECTIONS_PER_STEP,
+    todayPartner,
   });
 
-  // 에피소드 진행: 교정 없이 하위 상황을 끝내면 다음으로. 마지막이면 종료 → 변형 에피소드.
+  // 에피소드 진행: 교정 없이 하위 상황을 끝내면 다음으로. 마지막이면 종료 → 새 상황.
+  // 어제에서 이어 온 상황은 지금 하위 상황 하나만 마치면 끝내고 오늘의 새 상황으로 간다(2026-12-08).
   let cursor = ep.cursor;
   let finished = false;
   if (result.subsituation_done) {
-    if (ep.cursor + 1 < ep.subsituations.length) cursor = ep.cursor + 1;
+    if (!carried && ep.cursor + 1 < ep.subsituations.length) cursor = ep.cursor + 1;
     else finished = true;
   }
-  let variant: { subsituations: string[]; opening: string } | null = null;
+  let variant: VariantOutput | null = null;
   if (finished) {
     try {
       const all = await ctx.repo.listEpisodes(s.goal.id);
-      variant = await runVariant(ai, { situation: situationOf(s), previous: all.map((e) => e.subsituations), nextIndex: ep.index + 1 });
+      variant = await runVariant(ai, {
+        situation: situationOf(s),
+        previous: all.map((e) => e.subsituations),
+        nextIndex: ep.index + 1,
+        learner,
+        reusable: reusableOf(items),
+      }, [...todayPartner, result.partner]);
     } catch (e) {
       // 변형 생성이 실패해도 이번 턴은 돌려준다. 다음 요청의 openEpisode가 다시 만든다.
       console.error('variant failed', e instanceof Error ? e.message : String(e));
@@ -281,6 +393,7 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
     created_at: tPartner,
   });
   if (variant) {
+    rows.push(planRow(ctx, s, { ...ep, index: ep.index + 1 }, variant, ids.plan, tPlan));
     rows.push({
       ...base,
       id: ids.partner2,

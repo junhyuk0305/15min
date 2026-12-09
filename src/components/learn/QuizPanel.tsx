@@ -10,7 +10,7 @@ import { TextButton } from '@/components/TextButton';
 import { Body, Button, Label } from '@/components/ui';
 import { copy } from '@/lib/copy';
 import * as haptics from '@/lib/haptics';
-import { FEEDBACK_MS, quizModalOf, quizStep, revealedChoice, type CoachModalView } from '@/lib/learn';
+import { FEEDBACK_MS, isChoiceQuiz, quizModalOf, quizStep, revealedChoice, type CoachModalView } from '@/lib/learn';
 import type { QuizGrade, QuizQuestion } from '@/lib/model';
 import { DUR, EASE } from '@/lib/motion';
 import { useApp } from '@/lib/store';
@@ -107,13 +107,13 @@ export function QuizPanel({
     return () => clearTimeout(id);
   }, [reload, next]);
 
-  const given = () => (q?.type === 'meaning_choice' ? (choice !== null ? (q.choices?.[choice] ?? '') : '') : answer.trim());
+  const given = () => (q && isChoiceQuiz(q.type) ? (choice !== null ? (q.choices?.[choice] ?? '') : '') : answer.trim());
 
   const show = (g: QuizGrade) => {
     setGrade(g);
     const step = quizStep(g);
     if (step === 'right') advance.current = setTimeout(() => void next(), FEEDBACK_MS);
-    else if (step === 'retry' && q?.type === 'meaning_choice') setChoice(null);
+    else if (step === 'retry' && isChoiceQuiz(q?.type)) setChoice(null);
   };
 
   const submit = async () => {
@@ -129,7 +129,7 @@ export function QuizPanel({
     if (r.value.correct) haptics.success();
     else {
       haptics.error();
-      setWrong((w) => ({ index: q.type === 'meaning_choice' ? choice : null, n: (w?.n ?? 0) + 1 }));
+      setWrong((w) => ({ index: isChoiceQuiz(q.type) ? choice : null, n: (w?.n ?? 0) + 1 }));
     }
     show(r.value);
   };
@@ -183,7 +183,7 @@ export function QuizPanel({
       </View>
     ) : null;
     footer =
-      q.type === 'meaning_choice' ? (
+      isChoiceQuiz(q.type) ? (
         <>
           <Button
             title={retrying ? t.retry : t.submit}
@@ -232,7 +232,7 @@ export function QuizPanel({
       ) : busy ? (
         <Body muted>{t.preparing}</Body>
       ) : null}
-      {grade ? <Feedback grade={grade} shakeKey={q?.type !== 'meaning_choice' && wrong ? wrong.n : 0} /> : null}
+      {grade ? <Feedback grade={grade} shakeKey={!isChoiceQuiz(q?.type) && wrong ? wrong.n : 0} /> : null}
       <CoachModal
         modal={explain}
         onClose={() => {

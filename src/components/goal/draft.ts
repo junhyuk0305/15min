@@ -69,7 +69,7 @@ export const useGoalDraft = create<Draft & Actions>()(
         set({ lines: history });
         try {
           const r = await api.goalSetup(history.map(({ role, text: t }) => ({ role, text: t })));
-          const coach: SetupLine = { id: uuidv4(), role: 'coach', text: r.reply };
+          const coach: SetupLine = { id: uuidv4(), role: 'coach', text: r.reply, options: r.options };
           const done = r.done === true;
           set({
             lines: [...get().lines, coach],

@@ -2,7 +2,7 @@
 // React Native를 import하지 않는다(Node 테스트용). 정책 숫자는 rules.ts에서 가져온다.
 import { copy } from './copy';
 import type { Message, QuizGrade } from './model';
-import { isIdle, phaseAt, phaseBounds, RETRO_SECONDS, type DayRow, type Phase } from './rules';
+import { isIdle, phaseAt, phaseBounds, RETRO_SECONDS, type DayRow, type Phase, type QuizType } from './rules';
 
 /** 진행 저장 간격(초). 나갈 때도 바로 저장한다 */
 export const SAVE_EVERY = 5;
@@ -200,6 +200,9 @@ export function quizStep(grade: Pick<QuizGrade, 'correct' | 'answerEn'>): 'right
   if (grade.correct) return 'right';
   return grade.answerEn === '' ? 'retry' : 'revealed';
 }
+
+/** 보기를 고르는 문항. 뜻 고르기와 문법 고르기(grammar_choice, 2026-12-08)는 같은 보기 화면이다 */
+export const isChoiceQuiz = (type: QuizType | undefined) => type === 'meaning_choice' || type === 'grammar_choice';
 
 /**
  * 뜻 고르기에서 정답을 보였을 때 정답 보기의 번호(갭분석 F3 "정답 보기에 검정 테두리"). 없으면 -1.

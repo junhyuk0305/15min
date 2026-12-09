@@ -67,7 +67,8 @@ export type GoalSetupFields = {
   task?: string;
   goal_name?: string;
 };
-export type GoalSetupReply = { reply: string; fields: GoalSetupFields; done: boolean; subsituations?: string[] };
+/** options: 코치가 준 보기. 칩으로 보인다 (기획안 8절) */
+export type GoalSetupReply = { reply: string; fields: GoalSetupFields; done: boolean; subsituations?: string[]; options: string[] };
 
 /** create_goal 입력 */
 export type GoalInput = {

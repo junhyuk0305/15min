@@ -7,6 +7,7 @@ import { aiFor, dayField, loadSession, MAX_TEXT, type Session, stamps, uuidField
 import { QUIZ_COPY } from '../_shared/copy.ts';
 import { HttpError } from '../_shared/errors.ts';
 import type { Ai } from '../_shared/gemini.ts';
+import { type Answer, answersFrom, type Area, learnerFrom, LEVEL_HISTORY_ROWS, LEVEL_STEPS, type LevelStep, planA, probePlan, type QuizPlan, reviewArea } from '../_shared/learner.ts';
 import {
   buildGradeInput,
   buildQuestionInput,
@@ -21,7 +22,7 @@ import {
   type QuestionOutput,
   type QuizItem,
 } from '../_shared/prompts/review-quiz.ts';
-import { addStudyDays, nextSrs, phaseBounds, questionCount, quizTypeAt, type QuizType, typeForItem } from '../_shared/rules.ts';
+import { addStudyDays, nextSrs, type QuizType, typeForItem } from '../_shared/rules.ts';
 import type { Ctx } from '../_shared/server.ts';
 import { charCount, hasHangul, itemAppearsIn, normalizeAnswer, toneProblems } from '../_shared/text.ts';
 import type { ItemRow, MessageRow } from '../_shared/types.ts';
@@ -29,11 +30,25 @@ import { uuidv5 } from '../_shared/uuid.ts';
 
 export const FN = 'review-quiz';
 
+/** 문항을 만들 때 피하라고 넘기는 지난 상황 적용 문항 수(오늘과 지난 학습일) */
+const RECENT_QUESTIONS = 8;
+
 export type QuizMeta = {
   index: number;
   type: QuizType;
   item_id: string | null;
+  /** 첫 학습일 A. 화면이 수준 확인으로 부른다 */
   level_check: boolean;
+  /** 영역과 칸, 수준 문제 여부(2026-12-08부터, 기획안 5.2). 옛 기록은 learner.ts가 종류로 읽는다 */
+  area?: Area;
+  step?: number;
+  probe?: boolean;
+  /** 확실한 영역의 하루 한 번 재확인 문제 */
+  recheck?: boolean;
+  /** 말하기 문항의 칸(LEVEL_STEPS). 채점 기준이다 */
+  level_step?: LevelStep;
+  /** 상황 적용과 문법 고르기의 상대 대사. 다음 문항이 같은 질문을 피하는 데 쓴다(2026-12-08부터) */
+  partner_line?: string;
   choices?: string[];
   answer_index?: number;
   answer_en: string;
@@ -74,6 +89,8 @@ export async function handle(ctx: Ctx, body: Record<string, unknown>): Promise<{
 }
 
 const quizOf = (m: MessageRow) => m.meta?.quiz as QuizMeta | undefined;
+/** 보기를 고르는 문항. 코드로 채점한다 */
+const isChoice = (t: QuizType) => t === 'meaning_choice' || t === 'grammar_choice';
 type GradeMeta = { question_id: string; attempt: number; correct: boolean; answer_en: string; modal: ModalInfo; revealed?: boolean; skipped?: boolean };
 const gradeOf = (m: MessageRow) => m.meta?.quiz_grade as GradeMeta | undefined;
 /** 정답을 보인 채점인지. revealed가 없는 옛 기록은 늘 정답을 보였다. */
@@ -121,8 +138,17 @@ export function checkQuestion(r: QuestionOutput, c: QuestionContext): string[] {
   } else {
     if (r.choices.length !== 4) e.push('choices는 4개입니다');
     if (new Set(r.choices.map((x) => x.trim())).size !== r.choices.length) e.push('choices가 겹칩니다');
-    if (r.choices.some((x) => !hasHangul(x))) e.push('choices는 한국어 뜻입니다');
     if (r.answer_index < 0 || r.answer_index > 3) e.push('answer_index는 0~3입니다');
+    if (c.type === 'grammar_choice') {
+      if (!r.partner_line.trim() || hasHangul(r.partner_line)) e.push('partner_line은 영어 한 줄입니다');
+      if (r.choices.some((x) => !x.trim() || hasHangul(x))) e.push('choices는 영어 대답입니다');
+      // 2026-12-09: 실측에서 학습자 대답이 상대 대사 자리에 들어가 정답 보기와 같았다
+      if (r.choices.some((x) => normalizeAnswer(x) === normalizeAnswer(r.partner_line))) e.push('보기가 상대 대사와 같습니다. partner_line은 상대가 하는 말입니다');
+    } else {
+      if (r.choices.some((x) => !hasHangul(x))) e.push('choices는 한국어 뜻입니다');
+      // 어휘 수준 문제: 모델이 고른 영어 단어
+      if (!c.item && (!r.model_answer.trim() || hasHangul(r.model_answer) || r.model_answer.trim().split(/\s+/).length > 4)) e.push('model_answer는 영어 단어나 짧은 구입니다');
+    }
   }
   return e;
 }
@@ -152,19 +178,19 @@ export function checkGrade(r: GradeOutput): string[] {
 /** 채점. 뜻 선택과 정확히 같은 단어는 코드로, 한국어 답은 오답으로, 나머지는 LIGHT 모델로. */
 export async function gradeAnswer(
   getAi: () => Promise<Ai>,
-  q: { type: QuizType; choices?: string[]; answer_index?: number; answer_en: string; prompt: string; item: QuizItem | null },
+  q: { type: QuizType; choices?: string[]; answer_index?: number; answer_en: string; prompt: string; item: QuizItem | null; levelStep?: LevelStep },
   answer: string,
 ): Promise<{ correct: boolean; feedback: string }> {
   const verdict = (correct: boolean) => ({ correct, feedback: correct ? QUIZ_COPY.correct : QUIZ_COPY.wrong(q.answer_en) });
-  if (q.type === 'meaning_choice') {
+  if (isChoice(q.type)) {
     const right = q.choices?.[q.answer_index ?? -1];
     const correct = answer === right || answer === String(q.answer_index);
-    // 뜻 선택의 정답은 영어 항목이 아니라 고를 수 있었던 한국어 뜻이다
+    // 보기 문제의 정답 안내는 고를 수 있었던 보기다. 화면이 따옴표로 정답 보기를 찾는다(revealedChoice)
     return { correct, feedback: correct ? QUIZ_COPY.correct : QUIZ_COPY.wrong(right ?? q.answer_en) };
   }
   if (hasHangul(answer)) return { correct: false, feedback: QUIZ_COPY.koreanAnswer(q.answer_en) };
   if (q.type === 'word_recall' && normalizeAnswer(answer) === normalizeAnswer(q.answer_en)) return verdict(true);
-  const c: GradeContext = { type: q.type, item: q.item, prompt: q.prompt, modelAnswer: q.answer_en, answer };
+  const c: GradeContext = { type: q.type, item: q.item, prompt: q.prompt, modelAnswer: q.answer_en, answer, levelStep: q.levelStep };
   return (await getAi()).generate<GradeOutput>({
     fn: FN,
     promptId: 'quiz-grade',
@@ -178,6 +204,50 @@ export async function gradeAnswer(
   });
 }
 
+/** C단계 항목 사다리: 뜻 고르기 → 떠올리기 → 상황 적용. 첫 시도에 맞히면 한 칸 위(기획안 5.4) */
+const LADDER = ['meaning_choice', 'recall', 'situation'] as const;
+
+/** 오늘 C 항목 중 사다리가 남은 것. 오늘 덜 물은 항목 먼저. 모두 올라갔으면 null */
+function ladderPick(pool: ItemRow[], answers: Answer[]): { item: ItemRow; type: QuizType } | null {
+  const of = (i: ItemRow) => answers.filter((a) => a.itemId === i.id);
+  const open = pool.filter((i) => of(i).filter((a) => a.correct).length < LADDER.length);
+  if (open.length === 0) return null;
+  const item = open.reduce((best, i) => (of(i).length < of(best).length ? i : best));
+  const rung = LADDER[of(item).filter((a) => a.correct).length];
+  const type: QuizType = rung === 'recall' ? (item.kind === 'word' ? 'word_recall' : 'expression_recall') : rung;
+  return { item, type };
+}
+
+export type Choice = { type: QuizType; item: ItemRow | null; area: Area; step: number; probe: boolean; recheck: boolean };
+
+const PROBE_TYPE: Record<Area, QuizType> = { vocab: 'meaning_choice', grammar: 'grammar_choice', speaking: 'situation' };
+
+function fromPlan(p: Exclude<QuizPlan, { kind: 'review' }>): Choice {
+  if (p.kind === 'practice') return { type: 'situation', item: null, area: 'speaking', step: p.step, probe: false, recheck: false };
+  return { type: PROBE_TYPE[p.area], item: null, area: p.area, step: p.step, probe: true, recheck: p.recheck };
+}
+
+const fromItem = (item: ItemRow, type: QuizType): Choice => ({ type, item, ...reviewArea(type), probe: false, recheck: false });
+
+/**
+ * 다음 문항(기획안 5.4). answers는 이 목표의 A, C 첫 시도 전부, asked는 오늘 이 단계에서 낸 문항.
+ * A: 복습(지난 항목, 오늘 아직 안 물은 것)과 수준 문제를 번갈아. C: 오늘 항목 사다리, 다 올라가면 수준 문제.
+ * 서버는 문항 수를 세지 않는다. 단계 시간이 끝나면 클라이언트가 다음 단계로 넘긴다(5.5).
+ */
+export function chooseQuestion(phase: 'A' | 'C', items: ItemRow[], answers: Answer[], asked: QuizMeta[], today: string): Choice {
+  const askedIds = new Set(asked.map((q) => q.item_id).filter((x): x is string => !!x));
+  if (phase === 'A') {
+    const pool = reviewPool(items, 'A', today).filter((i) => !askedIds.has(i.id));
+    const plan = planA(answers, today, pool.length > 0, !!asked.at(-1)?.item_id);
+    if (plan.kind !== 'review') return fromPlan(plan);
+    const { item, type } = pickItem(pool, 'word_recall', askedIds, asked.length);
+    return fromItem(item!, type);
+  }
+  const rung = ladderPick(reviewPool(items, 'C', today), answers.filter((a) => a.day === today && a.phase === 'C'));
+  if (rung) return fromItem(rung.item, rung.type);
+  return fromPlan(probePlan(answers, today) as Exclude<QuizPlan, { kind: 'review' }>);
+}
+
 async function next(ctx: Ctx, s: Session, phase: 'A' | 'C'): Promise<Question> {
   const msgs = await ctx.repo.listMessages({ userId: ctx.userId, goalId: s.goal.id, phases: [phase], day: s.today });
   const questions = msgs.filter((m) => m.role === 'coach' && quizOf(m));
@@ -187,31 +257,65 @@ async function next(ctx: Ctx, s: Session, phase: 'A' | 'C'): Promise<Question> {
 
   const index = questions.length;
   const items = await ctx.repo.listItems(s.goal.id);
-  const levelCheck = phase === 'A' && !items.some((i) => i.first_day !== null && i.first_day < s.today);
-  const b = phaseBounds(s.day.target_minutes ?? s.goal.target_minutes);
-  const count = questionCount(phase === 'A' ? b.aEnd : b.total - b.bEnd);
-  const planned = quizTypeAt(phase, count, index, { levelCheck });
-  const asked = new Set(questions.map((m) => quizOf(m)!.item_id).filter((x): x is string => !!x));
-  const { item, type } = levelCheck ? { item: null, type: 'situation' as const } : pickItem(reviewPool(items, phase, s.today), planned, asked, index);
+  // 수준은 부를 때마다 이 목표의 A, C 최근 기록으로 계산한다(기획안 5.3)
+  const history = await ctx.repo.listMessages({ userId: ctx.userId, goalId: s.goal.id, phases: ['A', 'C'], limit: LEVEL_HISTORY_ROWS });
+  const c = chooseQuestion(phase, items, answersFrom(history), questions.map((m) => quizOf(m)!), s.today);
+  const { item, type } = c;
+  // 첫 학습일 A는 화면이 수준 확인으로 부른다. 지난 항목도, 지난 학습일 A 문항도 없으면 첫날이다
+  const noPastItems = !items.some((i) => i.first_day !== null && i.first_day < s.today);
+  const levelCheck = phase === 'A' && noPastItems && !history.some((m) => m.phase === 'A' && (m.day ?? '') < s.today && quizOf(m));
 
   let prompt: string;
-  const meta: QuizMeta = { index, type, item_id: item?.id ?? null, level_check: levelCheck, answer_en: item?.base ?? '' };
+  const meta: QuizMeta = {
+    index,
+    type,
+    item_id: item?.id ?? null,
+    level_check: levelCheck,
+    area: c.area,
+    step: c.step,
+    probe: c.probe,
+    ...(c.recheck ? { recheck: true } : {}),
+    answer_en: item?.base ?? '',
+  };
+  if (type === 'situation' && !item) meta.level_step = LEVEL_STEPS[c.step - 1];
   if (type === 'word_recall' && item) prompt = QUIZ_COPY.wordRecall(item.ko ?? '');
   else if (type === 'expression_recall' && item) prompt = QUIZ_COPY.expressionRecall(item.ko ?? '');
   else {
-    const qtype = type === 'meaning_choice' && item ? 'meaning_choice' : 'situation';
+    const qtype = type as 'situation' | 'meaning_choice' | 'grammar_choice';
     const ai = await aiFor(ctx, s.profile);
-    const recentQuestions = questions.slice(-3).map((m) => m.text);
     const situation = s.goal.situation;
     if (!situation) throw new HttpError('invalid', 'goal has no situation');
-    const out = await runQuestion(ai, { type: qtype, phase, levelCheck, situation, item: item ? quizItem(item) : null, recentQuestions });
-    if (qtype === 'meaning_choice' && item) {
-      prompt = QUIZ_COPY.meaningChoice(item.base);
+    // 같은 종류의 지난 문항(오늘과 지난 학습일)을 넘겨 같은 질문, 같은 단어를 피하고, 하위 상황을 돌아가며 묻는다
+    const same = history.filter((m) => m.role === 'coach' && quizOf(m)?.type === qtype && (qtype !== 'meaning_choice' || !quizOf(m)!.item_id));
+    const recentQuestions = same.slice(-RECENT_QUESTIONS).map((m) => (qtype === 'meaning_choice' ? quizOf(m)!.answer_en : quizOf(m)!.partner_line ?? m.text));
+    const subs = (await ctx.repo.getOpenEpisode(s.goal.id))?.subsituations ?? s.goal.subsituations ?? [];
+    const focus = subs.length ? subs[same.length % subs.length] : undefined;
+    const out = await runQuestion(ai, {
+      type: qtype,
+      phase,
+      levelCheck,
+      situation,
+      item: item ? quizItem(item) : null,
+      recentQuestions,
+      levelStep: meta.level_step,
+      ...(c.probe && qtype !== 'situation' ? { area: c.area, step: c.step } : {}),
+      focus,
+      learner: learnerFrom(s.goal.reason ?? '', history),
+    });
+    if (qtype === 'meaning_choice') {
       meta.choices = out.choices.map((x) => x.trim());
       meta.answer_index = out.answer_index;
-      meta.answer_en = item.base;
+      // 어휘 수준 문제는 모델이 고른 단어를 묻는다
+      meta.answer_en = item ? item.base : out.model_answer.trim();
+      prompt = QUIZ_COPY.meaningChoice(meta.answer_en);
+    } else if (qtype === 'grammar_choice') {
+      meta.choices = out.choices.map((x) => x.trim());
+      meta.answer_index = out.answer_index;
+      meta.answer_en = meta.choices[out.answer_index];
+      meta.partner_line = out.partner_line.trim();
+      prompt = QUIZ_COPY.grammarChoice(meta.partner_line);
     } else {
-      meta.type = 'situation';
+      meta.partner_line = out.partner_line.trim();
       prompt = item ? QUIZ_COPY.situationWithItem(out.partner_line.trim(), item.ko ?? '') : QUIZ_COPY.situationLevel(out.partner_line.trim());
       meta.answer_en = out.model_answer.trim();
     }
@@ -249,9 +353,9 @@ async function grade(ctx: Ctx, s: Session, phase: 'A' | 'C', questionId: string,
   const item = q.item_id ? items.find((i) => i.id === q.item_id) ?? null : null;
   let ai: Ai | null = null;
   const getAi = async () => (ai ??= await aiFor(ctx, s.profile));
-  const quiz = { type: q.type, choices: q.choices, answer_index: q.answer_index, answer_en: q.answer_en, prompt: qm.text, item: item ? quizItem(item) : null };
+  const quiz = { type: q.type, choices: q.choices, answer_index: q.answer_index, answer_en: q.answer_en, prompt: qm.text, item: item ? quizItem(item) : null, levelStep: q.level_step };
   const result = answer === null
-    ? { correct: false, feedback: QUIZ_COPY.wrong(q.type === 'meaning_choice' ? (q.choices?.[q.answer_index ?? -1] ?? q.answer_en) : q.answer_en) }
+    ? { correct: false, feedback: QUIZ_COPY.wrong(isChoice(q.type) ? (q.choices?.[q.answer_index ?? -1] ?? q.answer_en) : q.answer_en) }
     : await gradeAnswer(getAi, quiz, answer);
   const fullModal: ModalInfo = item ? { kind: item.kind, en: item.base, ko: item.ko ?? '', note: item.note ?? '' } : null;
   const revealed = result.correct || answer === null || attempt >= 2;
@@ -260,7 +364,7 @@ async function grade(ctx: Ctx, s: Session, phase: 'A' | 'C', questionId: string,
   const shown = revealed
     ? { feedback: result.feedback, answer_en: q.answer_en, modal: fullModal }
     : {
-      feedback: answer !== null && q.type !== 'meaning_choice' && hasHangul(answer) ? QUIZ_COPY.koreanRetry : QUIZ_COPY.retry(!!hint),
+      feedback: answer !== null && !isChoice(q.type) && hasHangul(answer) ? QUIZ_COPY.koreanRetry : QUIZ_COPY.retry(!!hint),
       answer_en: '',
       modal: hint,
     };

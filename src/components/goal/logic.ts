@@ -14,7 +14,8 @@ import {
   weekdayOf,
 } from '../../lib/rules';
 
-export type SetupLine = { id: string; role: 'user' | 'coach'; text: string };
+/** options: 서버가 준 보기. 2026-12-08 전에 저장된 줄에는 없다 */
+export type SetupLine = { id: string; role: 'user' | 'coach'; text: string; options?: string[] };
 export type SetupStage = 'chat' | 'plan' | 'confirm';
 export type FieldKey = keyof GoalSetupFields;
 export type Plan = { periodDays: number; weekdays: number[]; startMinutes: number; targetMinutes: number };
@@ -73,7 +74,7 @@ export const canAsk = (lines: readonly SetupLine[]) => lines.length + 1 <= MAX_L
 const QUESTION_LEAD = /^(?:.*\s)?\S*(?:장소|상대|역할|일|이름|목표|상황|곳)(?:은|는|이|가)\s+/;
 
 /**
- * 코치가 보기를 주면 칩으로 보인다. 응답에 보기 칸이 없어서 마지막 질문 문장
+ * options 칸이 없던 옛 응답(2026-12-08 전 저장된 줄)의 칩. 마지막 질문 문장
  * "A, B, C 중 어디에 가깝습니까?" 꼴에서만 뽑는다. 꼴이 다르면 빈 배열.
  */
 export function choicesOf(reply: string): string[] {
@@ -94,6 +95,9 @@ export function choicesOf(reply: string): string[] {
   }
   return [];
 }
+
+/** 코치 줄의 칩. 서버가 준 options를 쓰고, options가 없는 옛 줄만 문장에서 뽑는다(2026-12-08). 화면이 덧붙여도 되게 복사한다 */
+export const chipsOf = (line: SetupLine): string[] => (line.options ? [...line.options] : choicesOf(line.text));
 
 export const clampTarget = (n: number) => Math.min(TARGET_MAX, Math.max(TARGET_MIN, n));
 export const wrapDay = (m: number) => ((m % 1440) + 1440) % 1440;

@@ -8,6 +8,7 @@ import {
   fmtLeft,
   hiddenUntilClosed,
   hintVisible,
+  isChoiceQuiz,
   linesOf,
   OVERLAY,
   overlayFor,
@@ -348,6 +349,19 @@ test('뜻 고르기 정답 공개: 서버 채점 문장(QUIZ_COPY) 형식에서 
   const choices = ['대신', '항상', '먼저'];
   assert.equal(revealedChoice(choices, QUIZ_COPY.wrong('먼저')), 2);
   assert.equal(revealedChoice(choices, QUIZ_COPY.retry(true)), -1);
+});
+
+test('보기 문제: 뜻 고르기와 문법 고르기(grammar_choice)는 같은 보기 화면을 쓴다', () => {
+  assert.equal(isChoiceQuiz('meaning_choice'), true);
+  assert.equal(isChoiceQuiz('grammar_choice'), true);
+  assert.equal(isChoiceQuiz('situation'), false);
+  assert.equal(isChoiceQuiz('word_recall'), false);
+  assert.equal(isChoiceQuiz(undefined), false);
+});
+
+test('문법 고르기 정답 공개: 영어 보기도 채점 문장에서 찾는다', () => {
+  const choices = ['I went there.', 'I go there yesterday.', 'I goes there.', 'I going there.'];
+  assert.equal(revealedChoice(choices, QUIZ_COPY.wrong('I went there.')), 0);
 });
 
 // 회고 마무리 (첫 사용 F9)

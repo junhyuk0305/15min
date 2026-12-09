@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { handle as deleteAccount } from '../delete-account/handler.ts';
 import { handle as goalSetup } from '../goal-setup/handler.ts';
-import { checkTurn, finalizeTurn, NOT_ENGLISH_NOTE } from '../lesson-turn/core.ts';
+import { checkPlan, checkTurn, finalizeTurn, NOT_ENGLISH_NOTE } from '../lesson-turn/core.ts';
 import { handle as lessonTurn } from '../lesson-turn/handler.ts';
 import { handle as reflection } from '../reflection/handler.ts';
 import { handle as retro } from '../retro/handler.ts';
@@ -133,16 +133,29 @@ Deno.test('정지와 영구 정지: 학습과 목표 설정은 403', async () =>
 
 // ---------- lesson-turn ----------
 
-Deno.test('lesson-turn: 시작은 첫 질문을 한 번만 만든다', async () => {
+Deno.test('lesson-turn: 시작은 계획 카드와 첫 질문을 한 번만 만든다', async () => {
   const repo = seed();
   const c = counting();
   const a = await call(lessonTurn, deps(repo, c.transport), { goal_id: GOAL, day: TODAY });
   assert.equal(a.status, 200);
-  assert.equal(a.body.messages.length, 1);
-  assert.equal(a.body.messages[0].role, 'partner');
+  assert.deepEqual(a.body.messages.map((m: { role: string }) => m.role), ['coach', 'partner']);
+  assert.ok(a.body.messages[0].text.startsWith('오늘 상황: '));
+  // 2026-12-08: 계획 카드는 title과 intro. 하게 될 말(says)은 없다
+  const plan = a.body.messages[0].meta.plan;
+  assert.deepEqual(Object.keys(plan).sort(), ['intro', 'title']);
+  assert.equal(a.body.messages[0].text, `오늘 상황: ${plan.title}\n\n${plan.intro}\n\n대화 전에 영어로 어떻게 말할지 먼저 떠올려 보십시오.`);
   const b = await call(lessonTurn, deps(repo, c.transport), { goal_id: GOAL, day: TODAY });
   assert.deepEqual(b.body.messages, a.body.messages);
-  assert.deepEqual(c.calls, ['lesson-opening']);
+  assert.deepEqual([...c.calls].sort(), ['lesson-opening', 'lesson-plan']);
+});
+
+Deno.test('계획 카드 검사: intro는 80자 이하 한국어, 영어 문장 금지', () => {
+  const intro = '주문한 라테 대신 아메리카노가 나왔습니다. 바리스타에게 바꿔 달라고 해야 합니다.';
+  assert.deepEqual(checkPlan({ title: '주문 실수 바로잡기', intro }), []);
+  assert.ok(checkPlan({ title: 'Fix the order', intro: 'Your order is wrong.' }).length >= 2);
+  assert.ok(checkPlan({ title: '주문', intro: '가'.repeat(81) }).some((e) => e.includes('80자')));
+  assert.ok(checkPlan({ title: '주문', intro: '"I would like a latte"라고 말해 보십시오.' }).some((e) => e.includes('영어 문장')));
+  assert.ok(checkPlan({ title: '주문', intro: '받은 음료가 주문과 달라요.' }).some((e) => e.includes('말투')));
 });
 
 Deno.test('lesson-turn: 같은 message.id로 다시 오면 모델을 다시 부르지 않고 저장된 결과를 돌려준다(uuid v5)', async () => {
@@ -189,7 +202,7 @@ Deno.test('lesson-turn: 마지막 하위 상황을 교정 없이 끝내면 에�
   const repo = seed({ episodes: [{ goal_id: GOAL, index: 0, user_id: USER, subsituations: ['입장', '주문'], cursor: 1, finished_at: null }] });
   const r = await call(lessonTurn, deps(repo), turnBody('Thank you, have a nice day.'));
   assert.equal(r.body.episode.finished, true);
-  assert.equal(r.body.messages.length, 3, '사용자, 닫는 말, 새 에피소드 첫 말');
+  assert.deepEqual(r.body.messages.map((m: { role: string }) => m.role), ['user', 'partner', 'coach', 'partner'], '사용자, 닫는 말, 새 상황 계획 카드, 새 상황 첫 말');
   assert.equal(repo.t.episodes.length, 2);
   assert.ok(repo.t.episodes[0].finished_at);
   assert.equal(repo.t.episodes[1].index, 1);
@@ -245,6 +258,7 @@ const w = (en: string) => ({ en, ko: '뜻', note: '설명입니다.' });
 const raw = (o: Partial<TurnOutput>): TurnOutput => ({
   verdict: 'needs_correction',
   partner: 'Sure. And would you like it hot or iced?',
+  partner_alternatives: ['Which size would you like?', 'Would you like a snack too?'],
   coach_modal: { expression: { en: "I'd like …", ko: '…로 하고 싶습니다', note: '원할 때 씁니다.' }, words: [w('order')] },
   coach_note: null,
   hidden_correction: "I'd like to order a latte.",
@@ -262,12 +276,12 @@ Deno.test('모달 규칙: 단어는 2개까지 자르고, natural이면 모달�
   assert.equal(finalizeTurn(raw({ verdict: 'off_topic', subsituation_done: true }), ctx).subsituation_done, false);
 });
 
-Deno.test('모달 규칙: 교정된 문장 전체 노출, 표현 없음, 같은 질문 반복을 잡는다', () => {
+// 2026-12-08: 같은 질문 반복은 checkTurn이 아니라 턴 뒤 반복 판정이 본다(tests/repeat.test.ts)
+Deno.test('모달 규칙: 교정된 문장 전체 노출, 표현 없음을 잡는다', () => {
   assert.deepEqual(problems({}), []);
   assert.ok(problems({ coach_note: "이렇게 쓰십시오: I'd like to order a latte." }).some((p) => p.includes('교정된 문장')));
   assert.ok(problems({ coach_modal: { expression: { en: "I'd like to order a latte.", ko: '라테를 주문하고 싶습니다', note: '씁니다.' }, words: [] } }).some((p) => p.includes('교정된 문장')));
   assert.ok(problems({ coach_modal: { expression: null, words: [] } }).some((p) => p.includes('expression')));
-  assert.ok(problems({ partner: 'What can I get for you today?' }).some((p) => p.includes('같은 질문')));
 });
 
 Deno.test('상대 대사: 한국어가 있으면 거부하고, 한 번 다시 요청해 고친다', async () => {
@@ -363,10 +377,10 @@ function pastItem(p: Partial<ItemRow> = {}): ItemRow {
   };
 }
 
-Deno.test('review-quiz: 첫날 A는 수준 확인(상황 적용, 항목 없음)', async () => {
+Deno.test('review-quiz: 첫날 A는 수준 확인(어휘 수준 문제부터, 항목 없음)', async () => {
   const r = await call(reviewQuiz, deps(seed()), { goal_id: GOAL, day: TODAY, phase: 'A', action: 'next' });
   assert.equal(r.status, 200);
-  assert.equal(r.body.question.type, 'situation');
+  assert.equal(r.body.question.type, 'meaning_choice');
   assert.equal(r.body.question.level_check, true);
   assert.equal(r.body.question.item_id, null);
 });
@@ -603,10 +617,16 @@ Deno.test('AI_FAKE: 함수별 고정 응답이 스키마와 내용 검사를 통
   }
   pass(lt.OPENING_SCHEMA, fakeResponse('lesson-opening', { resume: [] }), (x: { partner: string }) => core.checkEnglishLine(x.partner, 'partner'));
   pass(lt.VARIANT_SCHEMA, fakeResponse('lesson-variant', { nextIndex: 1 }), core.checkVariant);
+  pass(lt.PLAN_SCHEMA, fakeResponse('lesson-plan', { subsituations: ['주문'] }), core.checkPlan);
   pass(gs.SCHEMA, fakeResponse('goal-setup', { messages: [] }), checkGoalSetup);
   const item = { kind: 'expression' as const, base: 'Could I have … instead?', ko: '대신 …로 받을 수 있을까요?', note: '바꿀 때 씁니다.' };
   for (const type of ['situation', 'meaning_choice'] as const) {
     const qc = { type, phase: 'A' as const, levelCheck: false, situation: ctx.situation, item, recentQuestions: [] };
+    pass(rq.QUESTION_SCHEMA, fakeResponse('quiz-question', qc), (x: never) => checkQuestion(x, qc));
+  }
+  // 수준 문제: 어휘(항목 없는 뜻 고르기), 문법(grammar_choice)
+  for (const [type, area] of [['meaning_choice', 'vocab'], ['grammar_choice', 'grammar']] as const) {
+    const qc = { type, phase: 'A' as const, levelCheck: true, situation: ctx.situation, item: null, recentQuestions: [], area, step: 2 };
     pass(rq.QUESTION_SCHEMA, fakeResponse('quiz-question', qc), (x: never) => checkQuestion(x, qc));
   }
   pass(rq.GRADE_SCHEMA, fakeResponse('quiz-grade', { type: 'situation', item, prompt: 'p', modelAnswer: 'm', answer: 'Could I have tea instead?' }), checkGrade);

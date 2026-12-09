@@ -4,9 +4,6 @@ import {
   expressionPattern,
   newItemCap,
   nextSrs,
-  questionCount,
-  quizTypeAt,
-  quizTypesFor,
   REVIEW_INTERVALS,
   todayStats,
   typeForItem,
@@ -15,42 +12,7 @@ import {
   type ItemEvent,
 } from '../rules';
 
-// 문항 (결정안 5, 11)
-
-test('문항 수는 단계 분당 1개, 최소 1개', () => {
-  assert.equal(questionCount(180), 3);
-  assert.equal(questionCount(120), 2);
-  assert.equal(questionCount(156), 2);
-  assert.equal(questionCount(59), 1);
-  assert.equal(questionCount(360), 6);
-});
-
-test('A 문항 유형: n=1~5', () => {
-  assert.deepEqual(quizTypesFor('A', 1), ['situation']);
-  assert.deepEqual(quizTypesFor('A', 2), ['word_recall', 'situation']);
-  assert.deepEqual(quizTypesFor('A', 3), ['word_recall', 'expression_recall', 'situation']);
-  assert.deepEqual(quizTypesFor('A', 4), ['word_recall', 'expression_recall', 'expression_recall', 'situation']);
-  assert.deepEqual(quizTypesFor('A', 5), ['word_recall', 'expression_recall', 'expression_recall', 'expression_recall', 'situation']);
-});
-
-test('C 문항 유형: n=1~5', () => {
-  assert.deepEqual(quizTypesFor('C', 1), ['situation']);
-  assert.deepEqual(quizTypesFor('C', 2), ['meaning_choice', 'situation']);
-  assert.deepEqual(quizTypesFor('C', 3), ['meaning_choice', 'expression_recall', 'situation']);
-  assert.deepEqual(quizTypesFor('C', 4), ['meaning_choice', 'expression_recall', 'expression_recall', 'situation']);
-  assert.deepEqual(quizTypesFor('C', 5), ['meaning_choice', 'expression_recall', 'expression_recall', 'expression_recall', 'situation']);
-});
-
-test('첫날 A는 수준 확인: 상황 적용만', () => {
-  assert.deepEqual(quizTypesFor('A', 3, { levelCheck: true }), ['situation', 'situation', 'situation']);
-});
-
-test('시간이 남으면 마지막 유형을 계속 낸다', () => {
-  assert.equal(quizTypeAt('C', 2, 0), 'meaning_choice');
-  assert.equal(quizTypeAt('C', 2, 1), 'situation');
-  assert.equal(quizTypeAt('C', 2, 5), 'situation');
-  assert.equal(quizTypeAt('A', 3, 1, { levelCheck: true }), 'situation');
-});
+// 문항 (결정안 11). 문항 수와 유형 순서는 서버가 수준과 복습 대상으로 정한다(기획안 5.4)
 
 test('도움 없이 2회 연속 회상한 항목은 상황 적용으로만 낸다', () => {
   assert.equal(typeForItem('word_recall', 1), 'word_recall');

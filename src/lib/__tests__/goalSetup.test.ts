@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   canAsk,
+  chipsOf,
   choicesOf,
   defaultPlan,
   firstStart,
@@ -66,6 +67,17 @@ test('choicesOf: 질문 앞부분("상대는", "장소는")은 첫 보기에 붙
   assert.deepEqual(choicesOf('해결할 일은 주문, 자리 찾기 중 무엇입니까?'), ['주문', '자리 찾기']);
   // 보기 자체에 "는"이 있어도 항목 이름이 아니면 그대로 둔다
   assert.deepEqual(choicesOf('아는 사람, 처음 보는 사람 중 누구입니까?'), ['아는 사람', '처음 보는 사람']);
+});
+
+test('chipsOf: 서버가 준 options를 쓰고, options가 없는 옛 줄만 문장에서 뽑는다', () => {
+  const options = ['늦은 체크인 부탁', '방 열쇠 받기'];
+  const line: SetupLine = { id: '1', role: 'coach', text: '밤 11시에 도착하시면 무엇이 가장 걱정되십니까?', options };
+  assert.deepEqual(chipsOf(line), options);
+  // 화면이 칩 뒤에 "좋습니다"를 붙여도 저장된 options는 그대로다
+  chipsOf(line).push('좋습니다');
+  assert.deepEqual(line.options, options);
+  assert.deepEqual(chipsOf({ ...line, options: [], text: '카페, 식당 중 어디입니까?' }), []);
+  assert.deepEqual(chipsOf({ id: '2', role: 'coach', text: '카페, 식당 중 어디입니까?' }), ['카페', '식당']);
 });
 
 test('기본 약속: 기간 14일, 월~금, 22:00, 15분. 지난 목표가 있으면 그 시각을 이어 쓴다', () => {

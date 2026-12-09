@@ -16,6 +16,7 @@ import { config } from './helpers.ts';
 const goodTurn = {
   verdict: 'needs_correction',
   partner: 'Sure. Which size would you like?',
+  partner_alternatives: ['Hot or iced?', 'Would you like a snack too?'],
   coach_modal: { expression: { en: "I'd like …", ko: '…로 하고 싶습니다', note: '정중하게 원할 때 씁니다.' }, words: [] },
   coach_note: null,
   hidden_correction: "I'd like a latte.",
@@ -39,7 +40,7 @@ Deno.test('스키마: 틀린 lesson-turn 출력을 잡는다', () => {
 
 Deno.test('스키마: goal-setup, 문항, 채점', () => {
   const f = { reason: null, place: '카페', my_role: null, partner: null, task: null, goal_name: null };
-  assert.deepEqual(validateSchema(GOAL_SCHEMA, { reply: '장소는 어디입니까?', fields: f, done: false, subsituations: [] }), []);
+  assert.deepEqual(validateSchema(GOAL_SCHEMA, { reply: '장소는 어디입니까?', fields: f, done: false, subsituations: [], options: [] }), []);
   assert.ok(validateSchema(GOAL_SCHEMA, { reply: 'x', fields: { ...f, place: 1 }, done: false, subsituations: [] }).length > 0);
   assert.deepEqual(validateSchema(QUESTION_SCHEMA, { partner_line: 'Hi?', choices: [], answer_index: -1, model_answer: 'Hi.' }), []);
   assert.ok(validateSchema(QUESTION_SCHEMA, { partner_line: 'Hi?', choices: [], answer_index: 7, model_answer: 'Hi.' }).length > 0);
@@ -65,6 +66,11 @@ Deno.test('글 규칙: 한글, 항목 등장, 완성 답안 노출, 같은 질�
   assert.ok(itemAppearsIn('word', 'prefer', 'I preferred tea.'));
   assert.ok(leaksFullAnswer(['Say: I would like to order a latte.'], 'I would like to order a latte.'));
   assert.ok(!leaksFullAnswer(["I'd like to order …"], "I'd like to order a latte, please."));
+  // 2026-12-09 실측: 순서를 안 보면 상대가 "Do you have"로 묻기만 해도 노출로 걸려 MAIN을 다시 불렀다(clothes-wrong-1 12회 중 5회)
+  const hidden = 'Do you have this in a larger size?';
+  assert.ok(!leaksFullAnswer(['We keep extra stock in back. Do you have a specific size in mind for this jacket?'], hidden));
+  assert.ok(leaksFullAnswer(['We keep our stock organized by fit. Do you need this in a larger size, or maybe another style?'], hidden));
+  assert.ok(leaksFullAnswer(['Do you have this in a larger …?'], hidden));
   assert.ok(sameQuestion('What size would you like?', 'What size would you like today?'));
   assert.ok(!sameQuestion('What size would you like?', 'Would you like it hot or iced?'));
   assert.equal(normalizeAnswer('The Receipt.'), 'receipt');
@@ -106,17 +112,17 @@ Deno.test('설정: AI_FAKE 로컬 판정은 호스트 이름 전체를 본다. U
   assert.throws(() => loadConfig(env({ AI_FAKE: '1' })), HttpError);
 });
 
-Deno.test('프롬프트: 하위 상황은 8개까지, 지난 에피소드는 최근 5개만 넣는다', () => {
+Deno.test('프롬프트: 하위 상황은 8개까지, 지난 상황은 최근 20개만 넣는다', () => {
   const situation = { place: '카페', my_role: '손님', partner: '바리스타', task: '주문' };
   const subs = Array.from({ length: 12 }, (_, i) => `상황${i + 1}`);
   const opening = buildOpeningInput({ situation, subsituations: subs, cursor: 0, resume: [] });
   assert.ok(opening.includes('8. 상황8'));
   assert.ok(!opening.includes('상황9'));
-  const previous = Array.from({ length: 9 }, (_, i) => [`에피소드${i + 1}`, ...subs]);
-  const variant = buildVariantInput({ situation, previous, nextIndex: 9 });
+  const previous = Array.from({ length: 24 }, (_, i) => [`에피소드${i + 1}`, ...subs]);
+  const variant = buildVariantInput({ situation, previous, nextIndex: 24 });
   assert.ok(!variant.includes('에피소드4,'));
   assert.ok(variant.includes('episode 5: 에피소드5'));
-  assert.ok(variant.includes('episode 9: 에피소드9'));
+  assert.ok(variant.includes('episode 24: 에피소드24'));
   assert.ok(!variant.includes('상황9'));
 });
 

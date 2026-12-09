@@ -77,9 +77,21 @@ export function itemAppearsIn(kind: 'word' | 'expression', base: string, text: s
   return true;
 }
 
+/** 두 낱말 열의 가장 긴 공통 부분열 길이(순서는 지키고 사이는 건너뛴다). */
+function commonInOrder(a: string[], b: string[]): number {
+  let prev = new Array(b.length + 1).fill(0);
+  for (const x of a) {
+    const cur = [0];
+    for (let j = 0; j < b.length; j++) cur.push(x === b[j] ? prev[j] + 1 : Math.max(prev[j + 1], cur[j]));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 /**
  * 완성 답안 노출. 모델이 따로 낸 교정 문장(hidden_correction)이 화면에 보이는 글에 들어갔는지 본다.
- * 그대로 들어갔거나, 4단어 이상 문장의 단어 85% 이상이 한 칸에 모여 있으면 노출로 본다.
+ * 그대로 들어갔거나, 4단어 이상 문장의 단어 85% 이상이 한 칸에 같은 순서로 들어 있으면 노출로 본다.
+ * 2026-12-09: 순서를 보지 않으니 "Do you have a specific size in mind?" 같은 상대 질문이 노출로 걸려 재요청이 났다.
  */
 export function leaksFullAnswer(shown: string[], hiddenCorrection: string | null): boolean {
   if (!hiddenCorrection) return false;
@@ -88,18 +100,7 @@ export function leaksFullAnswer(shown: string[], hiddenCorrection: string | null
   for (const s of shown) {
     const t = tokens(s);
     if (containsSeq(t, h) >= 0) return true;
-    if (h.length >= 4) {
-      const pool = [...t];
-      let hit = 0;
-      for (const w of h) {
-        const k = pool.indexOf(w);
-        if (k >= 0) {
-          hit++;
-          pool.splice(k, 1);
-        }
-      }
-      if (hit / h.length >= 0.85) return true;
-    }
+    if (h.length >= 4 && commonInOrder(h, t) / h.length >= 0.85) return true;
   }
   return false;
 }

@@ -20,7 +20,7 @@ const context: TurnContext = {
   learnerText: 'I want order coffee.',
 };
 const correction: TurnOutput = {
-  verdict: 'needs_correction', partner: 'And which snack would you like?',
+  verdict: 'needs_correction', partner: 'And which snack would you like?', partner_alternatives: ['Which size would you like?', 'Would you like it hot?'],
   coach_modal: { expression: { en: target, ko: '…로 하고 싶습니다.', note: '원할 때 씁니다.' }, words: [] },
   coach_note: "'want order'에서 두 동사를 잇는 말을 확인하십시오.",
   hidden_correction: 'I want to order coffee.', subsituation_done: false,

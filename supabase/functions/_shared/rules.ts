@@ -40,7 +40,6 @@ export const DEVIL_STREAK = 7; // 연속 7일 이상이면 악마의 속삭임
 export const AI_DAILY_LIMIT = 150; // 사용자당 하루(하루 키) AI 호출
 export const AI_GOAL_SETUP_LIMIT = 30; // 마지막 목표 생성 이후 목표 설정 대화
 
-export const SECONDS_PER_QUESTION = 60; // 복습 문항: 분당 1개
 export const REVIEW_INTERVALS = [1, 3, 7, 14] as const; // 학습일 기준
 export const APPLY_ONLY_STREAK = 2; // 도움 없이 2회 연속이면 상황 적용만
 export const NEW_ITEM_MIN = 2; // 하루 새 표현, 새 단어 각각
@@ -94,7 +93,8 @@ export type DayRow = {
   createdAt: number;
 };
 
-export type QuizType = 'meaning_choice' | 'word_recall' | 'expression_recall' | 'situation';
+/** grammar_choice: 문법 수준 문제(2026-12-08, 기획안 5.1). 보기 화면은 meaning_choice와 같다 */
+export type QuizType = 'meaning_choice' | 'grammar_choice' | 'word_recall' | 'expression_recall' | 'situation';
 export type ItemKind = 'word' | 'expression';
 export type ItemState = 'seen' | 'taught' | 'used' | 'recalled';
 
@@ -509,33 +509,7 @@ export function canCompleteDay(
 
 // ---------- 복습 문항 (결정안 5, 11, 13) ----------
 
-/** 그 단계 시간에 낼 문항 수. 분당 1개, 최소 1개 */
-export function questionCount(phaseSeconds: number): number {
-  return Math.max(1, Math.floor(phaseSeconds / SECONDS_PER_QUESTION));
-}
-
-const QUIZ_LAYOUT: Record<'A' | 'C', [QuizType, QuizType, QuizType]> = {
-  A: ['word_recall', 'expression_recall', 'situation'],
-  C: ['meaning_choice', 'expression_recall', 'situation'],
-};
-
-/**
- * 문항 유형 순서. 3개면 [1, 2, 3], 2개면 [1, 3], 1개면 [3], 4개 이상이면 2번 유형을 늘린다.
- * levelCheck(첫날 A, 이전 항목 0개)는 상황 적용만 낸다.
- */
-export function quizTypesFor(phase: 'A' | 'C', count: number, opts: { levelCheck?: boolean } = {}): QuizType[] {
-  const n = Math.max(1, count);
-  if (opts.levelCheck) return Array<QuizType>(n).fill('situation');
-  const [first, middle, last] = QUIZ_LAYOUT[phase];
-  if (n === 1) return [last];
-  return [first, ...Array<QuizType>(n - 2).fill(middle), last];
-}
-
-/** index번째 문항 유형. 계획한 수를 넘기면(시간이 남으면) 마지막 유형을 계속 낸다. */
-export function quizTypeAt(phase: 'A' | 'C', count: number, index: number, opts: { levelCheck?: boolean } = {}): QuizType {
-  const types = quizTypesFor(phase, count, opts);
-  return types[Math.min(index, types.length - 1)];
-}
+// 문항 수와 유형 순서는 고정하지 않는다. 서버가 수준과 복습 대상으로 고른다(2026-12-08, 기획안 5.4)
 
 /** 도움 없이 2회 연속 회상한 항목은 상황 적용으로만 낸다 */
 export function typeForItem(type: QuizType, unaidedStreak: number): QuizType {
