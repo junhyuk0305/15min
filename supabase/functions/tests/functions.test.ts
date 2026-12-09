@@ -208,6 +208,33 @@ Deno.test('lesson-turn: 마지막 하위 상황을 교정 없이 끝내면 에�
   assert.equal(repo.t.episodes[1].index, 1);
 });
 
+Deno.test('lesson-turn: 상황을 끝내는 턴은 판정이 나오자마자 새 상황 생성을 시작해 턴의 반복 판정과 겹쳐 돈다 (2026-12-09)', async () => {
+  const opening = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', user_id: USER, goal_id: GOAL, day: TODAY, phase: 'B' as const, role: 'partner' as const, text: 'Hi! What can I get for you?', meta: { opening: true, episode_index: 0, cursor: 1 }, created_at: '2026-10-20T10:55:00Z' };
+  const repo = seed({ episodes: [{ goal_id: GOAL, index: 0, user_id: USER, subsituations: ['입장', '주문'], cursor: 1, finished_at: null }], messages: [opening] });
+  const log: string[] = [];
+  const repeatInputs: unknown[] = [];
+  const t: Transport = async (r) => {
+    log.push(`start ${r.promptId}`);
+    if (r.promptId === 'lesson-repeat') {
+      repeatInputs.push(r.context);
+      await new Promise((ok) => setTimeout(ok, 30));
+    }
+    const out = await fakeTransport(r);
+    log.push(`end ${r.promptId}`);
+    return out;
+  };
+  const r = await call(lessonTurn, deps(repo, t), turnBody('Thank you, have a nice day.'));
+  assert.equal(r.body.episode.finished, true);
+  // 턴 판정(lesson-turn) → 새 상황 생성 시작이 턴의 반복 판정이 끝나기 전 → 새 첫마디의 반복 판정
+  assert.ok(log.indexOf('start lesson-variant') < log.indexOf('end lesson-repeat'), log.join(', '));
+  assert.deepEqual(log.filter((x) => x.startsWith('start')), ['start lesson-turn', 'start lesson-repeat', 'start lesson-variant', 'start lesson-repeat']);
+  // 새 첫마디의 반복 판정은 이번 턴에 고른 닫는 말까지 본다(반복 방지는 그대로)
+  const closing = r.body.messages.find((m: { role: string; meta: { finished?: boolean } }) => m.role === 'partner' && m.meta.finished)?.text;
+  assert.ok(closing);
+  assert.ok((repeatInputs[1] as { earlier: string[] }).earlier.includes(closing));
+  assert.deepEqual(r.body.messages.map((m: { role: string }) => m.role), ['user', 'partner', 'coach', 'partner']);
+});
+
 Deno.test('lesson-turn: 한국어 섞인 답은 not_english와 코치 안내', async () => {
   const repo = seed();
   const r = await call(lessonTurn, deps(repo), turnBody('Latte 주세요'));

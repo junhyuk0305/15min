@@ -14,7 +14,7 @@ import type { Ctx } from '../_shared/server.ts';
 import { hasHangul, itemAppearsIn, normalizeBase } from '../_shared/text.ts';
 import { type EpisodeRow, type ItemEventRow, type ItemRow, type Message, type MessageRow, toMessage } from '../_shared/types.ts';
 import { replyId, uuidv5 } from '../_shared/uuid.ts';
-import { runHint, runOpening, runPlan, runTurn, runVariant } from './core.ts';
+import { runHint, runOpening, runPlan, runTurn, runVariant, type TurnResult } from './core.ts';
 
 export type EpisodeState = { index: number; cursor: number; total: number; finished: boolean };
 export type LessonResponse = { messages: Message[]; modal: CoachModal | null; episode: EpisodeState };
@@ -327,22 +327,55 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
   }
 
   const ai = await getAi();
-  const result = await runTurn(ai, {
-    situation: situationOf(s),
-    subsituations: stepsFor(ep, carried),
-    cursor: ep.cursor,
-    knownItems: items.map((i) => ({ kind: i.kind, base: i.base, state: i.state })),
-    previousFeedback,
-    budget: todayBudget(s, items),
-    dialogue: before.slice(-DIALOGUE_LINES).map(toLine).filter((l) => l !== null),
-    previousPartner,
-    koreanDetected: hasHangul(msg.text),
-    learnerText: msg.text,
-    learner,
-    earlierPartner: await loadEarlierPartner(ctx, s),
-    correctionLimit: corrections >= MAX_CORRECTIONS_PER_STEP,
-    todayPartner,
-  });
+  // 이번 턴이 이 상황을 끝내는가(아래 에피소드 진행과 같은 규칙)
+  const finishes = (done: boolean) => done && (carried || ep.cursor + 1 >= ep.subsituations.length);
+  // 새 상황 생성. 실패해도 이번 턴은 돌려준다. 다음 요청의 openEpisode가 다시 만든다.
+  const makeVariant = async (today: string[] | Promise<string[]>): Promise<VariantOutput | null> => {
+    try {
+      const all = await ctx.repo.listEpisodes(s.goal.id);
+      return await runVariant(ai, { situation: situationOf(s), previous: all.map((e) => e.subsituations), nextIndex: ep.index + 1, learner, reusable: reusableOf(items) }, today);
+    } catch (e) {
+      console.error('variant failed', e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  };
+  // 2026-12-09 응답 시간: 판정이 상황을 끝낸다고 하면 새 상황 생성을 바로 시작해 턴의 반복 판정과 겹쳐 돌린다.
+  // 새 첫마디의 반복 판정은 이번 턴의 닫는 말이 정해진 뒤에 한다(closing). 턴이 실패하면 새 상황도 버린다.
+  const early: { variant: Promise<VariantOutput | null> | null } = { variant: null };
+  let closing: { ok: (lines: string[]) => void; fail: (e: unknown) => void } = { ok: () => undefined, fail: () => undefined };
+  const lines = new Promise<string[]>((ok, fail) => (closing = { ok, fail }));
+  lines.catch(() => undefined);
+  let result: TurnResult;
+  try {
+    result = await runTurn(
+      ai,
+      {
+        situation: situationOf(s),
+        subsituations: stepsFor(ep, carried),
+        cursor: ep.cursor,
+        knownItems: items.map((i) => ({ kind: i.kind, base: i.base, state: i.state })),
+        previousFeedback,
+        budget: todayBudget(s, items),
+        dialogue: before.slice(-DIALOGUE_LINES).map(toLine).filter((l) => l !== null),
+        previousPartner,
+        koreanDetected: hasHangul(msg.text),
+        learnerText: msg.text,
+        learner,
+        earlierPartner: await loadEarlierPartner(ctx, s),
+        correctionLimit: corrections >= MAX_CORRECTIONS_PER_STEP,
+        todayPartner,
+      },
+      {
+        onVerdict: (f) => {
+          if (finishes(f.subsituation_done)) early.variant = makeVariant(lines);
+        },
+      },
+    );
+  } catch (e) {
+    closing.fail(e);
+    throw e;
+  }
+  closing.ok([...todayPartner, result.partner]);
 
   // 에피소드 진행: 교정 없이 하위 상황을 끝내면 다음으로. 마지막이면 종료 → 새 상황.
   // 어제에서 이어 온 상황은 지금 하위 상황 하나만 마치면 끝내고 오늘의 새 상황으로 간다(2026-12-08).
@@ -352,22 +385,8 @@ async function turn(ctx: Ctx, s: Session, msg: { id: string; text: string }, get
     if (!carried && ep.cursor + 1 < ep.subsituations.length) cursor = ep.cursor + 1;
     else finished = true;
   }
-  let variant: VariantOutput | null = null;
-  if (finished) {
-    try {
-      const all = await ctx.repo.listEpisodes(s.goal.id);
-      variant = await runVariant(ai, {
-        situation: situationOf(s),
-        previous: all.map((e) => e.subsituations),
-        nextIndex: ep.index + 1,
-        learner,
-        reusable: reusableOf(items),
-      }, [...todayPartner, result.partner]);
-    } catch (e) {
-      // 변형 생성이 실패해도 이번 턴은 돌려준다. 다음 요청의 openEpisode가 다시 만든다.
-      console.error('variant failed', e instanceof Error ? e.message : String(e));
-    }
-  }
+  // 판정 때 시작한 새 상황을 쓴다. 다시 생성으로 끝남이 바뀌어 시작하지 못했으면 지금 만든다. 시작했는데 끝나지 않으면 버린다.
+  const variant = finished ? await (early.variant ?? makeVariant([...todayPartner, result.partner])) : null;
 
   const base = { user_id: ctx.userId, goal_id: s.goal.id, day: s.today, phase: 'B' as const };
   const rows: MessageRow[] = [];

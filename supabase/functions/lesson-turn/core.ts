@@ -313,7 +313,11 @@ const ASK_AGAIN: Verdict[] = ['not_english', 'off_topic'];
  * 새 후보도 모두 겹치면 새 partner를 쓰고, 다시 생성이 실패하면 원래 partner를 쓴다. 둘 다 repeat_unresolved를 남긴다.
  * (턴 전체 2번 다시 만들기는 p95 13.40초, LIGHT 한 줄 다시 쓰기는 단서 불일치가 늘어 뺐다. 평가 2026-12-09)
  */
-export async function runTurn(ai: Ai, c: TurnContext, opts: { repeatCheck?: RepeatCheck } = {}): Promise<TurnResult> {
+export async function runTurn(
+  ai: Ai,
+  c: TurnContext,
+  opts: { repeatCheck?: RepeatCheck; onVerdict?: (f: FinalTurn) => void } = {},
+): Promise<TurnResult> {
   const corrects = (r: TurnOutput) => finalizeTurn(r, c).verdict === 'needs_correction';
   const request = (tier: Tier, system: string, input: string, check: (r: TurnOutput) => string[]) =>
     ai.generate<TurnOutput>({
@@ -330,6 +334,8 @@ export async function runTurn(ai: Ai, c: TurnContext, opts: { repeatCheck?: Repe
   const full = (r: TurnOutput) => checkTurn(r, finalizeTurn(r, c), c);
   const first = await request('light', JUDGE_SYSTEM, buildTurnInput(c), (r) => (corrects(r) ? [] : full(r)));
   const f = corrects(first) ? finalizeTurn(await request('main', SYSTEM, buildTurnInput(c), full), c) : finalizeTurn(first, c);
+  // 판정이 정해졌다. 핸들러가 이것을 보고 상황을 끝내는 턴이면 새 상황 생성을 반복 판정과 겹쳐 시작한다(2026-12-09 응답 시간)
+  opts.onVerdict?.(f);
   const base = { invitesTarget: false, repeatSkipped: false, repeatUnresolved: false };
   if (ASK_AGAIN.includes(f.verdict)) return { ...f, ...base, chosen: 'partner', repeatSkipped: true };
 
@@ -417,8 +423,16 @@ export function checkVariant(r: VariantOutput): string[] {
   return e;
 }
 
-/** 새 상황. 2026-12-08: 첫마디가 오늘 앞 상대 대사와 같은 것을 물으면 한 번만 다시 만든다. 그래도 걸리면 다시 만든 것을 쓴다. */
-export async function runVariant(ai: Ai, c: VariantContext, todayPartner: string[] = [], repeatCheck: RepeatCheck = 'light'): Promise<VariantOutput> {
+/**
+ * 새 상황. 2026-12-08: 첫마디가 오늘 앞 상대 대사와 같은 것을 물으면 한 번만 다시 만든다. 그래도 걸리면 다시 만든 것을 쓴다.
+ * todayPartner는 Promise여도 된다. 생성은 바로 시작하고 반복 판정 직전에 기다린다(턴의 닫는 말이 정해지기 전에 시작할 때).
+ */
+export async function runVariant(
+  ai: Ai,
+  c: VariantContext,
+  todayPartner: string[] | Promise<string[]> = [],
+  repeatCheck: RepeatCheck = 'light',
+): Promise<VariantOutput> {
   const request = (input: string) =>
     ai.generate<VariantOutput>({
       fn: FN,
@@ -432,7 +446,8 @@ export async function runVariant(ai: Ai, c: VariantContext, todayPartner: string
       check: checkVariant,
     });
   const v = await request(buildVariantInput(c));
-  const hit = await judgeRepeats(ai, [v.opening], todayPartner, repeatCheck);
+  const today = await todayPartner;
+  const hit = await judgeRepeats(ai, [v.opening], today, repeatCheck);
   if (!hit.repeats[0]) return v;
   let again: VariantOutput;
   try {
@@ -441,6 +456,6 @@ export async function runVariant(ai: Ai, c: VariantContext, todayPartner: string
     console.error('repeat_unresolved', FN, 'variant', e instanceof Error ? e.message : String(e));
     return v;
   }
-  if ((await judgeRepeats(ai, [again.opening], todayPartner, repeatCheck)).repeats[0]) console.error('repeat_unresolved', FN, 'variant', hit.reason);
+  if ((await judgeRepeats(ai, [again.opening], today, repeatCheck)).repeats[0]) console.error('repeat_unresolved', FN, 'variant', hit.reason);
   return again;
 }
